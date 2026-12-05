@@ -1,0 +1,1 @@
+# catalog has no extra dependencies beyond shopstack-common

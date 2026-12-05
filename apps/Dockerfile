@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1.7
+# One Dockerfile for every Python service (golden path).
+#   docker build -f apps/Dockerfile --build-arg SERVICE=catalog apps/
+# Small, non-root, no build tools in the final image.
+
+ARG PYTHON_IMAGE=python:3.12-slim
+
+# ---------- build stage: install dependencies into a virtualenv ----------
+FROM ${PYTHON_IMAGE} AS build
+ARG SERVICE
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_CONSTRAINT=/build/constraints.txt
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+WORKDIR /build
+COPY constraints.txt ./constraints.txt
+COPY common/ ./common/
+COPY ${SERVICE}/requirements.txt ./requirements.txt
+RUN pip install ./common -r requirements.txt \
+ && opentelemetry-bootstrap -a install
+
+# ---------- runtime stage ----------
+FROM ${PYTHON_IMAGE} AS runtime
+ARG SERVICE
+ARG VERSION=dev
+ARG APP_CMD="uvicorn app.main:app --host 0.0.0.0 --port 8000"
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    APP_VERSION=${VERSION} \
+    APP_CMD=${APP_CMD}
+RUN groupadd --system --gid 10001 app \
+ && useradd --system --uid 10001 --gid app --no-create-home app
+WORKDIR /app
+COPY --from=build /opt/venv /opt/venv
+COPY ${SERVICE}/ ./
+USER 10001
+EXPOSE 8000
+# exec keeps the app as PID 1 so it receives SIGTERM directly (graceful shutdown)
+CMD ["sh", "-c", "exec opentelemetry-instrument $APP_CMD"]

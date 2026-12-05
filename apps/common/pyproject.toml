@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shopstack-common"
+version = "0.1.0"
+description = "Shared logging, metrics, health and fault-injection helpers for ShopStack services"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "prometheus-client>=0.20",
+  "prometheus-fastapi-instrumentator>=7.0",
+  "opentelemetry-distro>=0.48b0",
+  "opentelemetry-exporter-otlp>=1.27",
+]
+
+[tool.setuptools]
+packages = ["shopstack_common"]

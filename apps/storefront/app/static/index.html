@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShopStack</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1d2330; }
+    header { background: #1d2330; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; }
+    main { display: grid; grid-template-columns: 1fr 320px; gap: 24px; padding: 24px; max-width: 1100px; margin: auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+    .card, aside { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .price { font-weight: 600; margin: 8px 0; }
+    button { background: #2f6fed; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+    button:disabled { background: #9aa7c0; }
+    input, select { width: 100%; padding: 8px; margin: 6px 0 12px; box-sizing: border-box; }
+    .muted { color: #6b7385; font-size: 13px; }
+    #status { margin-top: 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+<header><strong>ShopStack</strong><span class="muted" id="cartCount">Cart: 0 items</span></header>
+<main>
+  <section class="grid" id="products"></section>
+  <aside>
+    <h3>Your cart</h3>
+    <div id="cart" class="muted">Empty</div>
+    <hr>
+    <label>Email <input id="email" value="shopper@example.com"></label>
+    <label>Payment method
+      <select id="token">
+        <option value="tok_visa">Test card (approves)</option>
+        <option value="tok_decline">Test card (declines)</option>
+      </select>
+    </label>
+    <button id="checkoutBtn" disabled>Checkout</button>
+    <div id="status"></div>
+  </aside>
+</main>
+<script>
+const money = c => "$" + (c / 100).toFixed(2);
+let cartId = localStorage.getItem("cartId");
+let catalog = {};
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "content-type": "application/json" }, ...opts });
+  const body = r.status === 204 ? {} : await r.json();
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+
+async function ensureCart() {
+  if (!cartId) { cartId = (await api("/api/cart", { method: "POST" })).cart_id; localStorage.setItem("cartId", cartId); }
+  return cartId;
+}
+
+async function loadProducts() {
+  const { items } = await api("/api/products");
+  document.getElementById("products").innerHTML = items.map(p => {
+    catalog[p.sku] = p;
+    return `<div class="card"><div>${p.name}</div><div class="muted">${p.category}</div>
+      <div class="price">${money(p.price_cents)}</div>
+      <button onclick="addToCart('${p.sku}')">Add to cart</button></div>`;
+  }).join("");
+}
+
+async function renderCart() {
+  if (!cartId) return;
+  const { items } = await api(`/api/cart/${cartId}`);
+  const skus = Object.keys(items);
+  const count = Object.values(items).reduce((a, b) => a + b, 0);
+  const total = skus.reduce((t, s) => t + (catalog[s]?.price_cents || 0) * items[s], 0);
+  document.getElementById("cartCount").textContent = `Cart: ${count} items`;
+  document.getElementById("cart").innerHTML = skus.length
+    ? skus.map(s => `<div>${items[s]} x ${catalog[s]?.name || s}</div>`).join("") + `<p><strong>Total ${money(total)}</strong></p>`
+    : "Empty";
+  document.getElementById("checkoutBtn").disabled = !skus.length;
+}
+
+async function addToCart(sku) {
+  await ensureCart();
+  await api(`/api/cart/${cartId}/items`, { method: "POST", body: JSON.stringify({ sku, quantity: 1 }) });
+  renderCart();
+}
+
+async function pollOrder(orderId) {
+  for (let i = 0; i < 20; i++) {
+    const o = await api(`/api/orders/${orderId}`);
+    document.getElementById("status").textContent = `Order ${orderId.slice(0, 8)}: ${o.status}`;
+    if (o.status === "FULFILLED") return;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
+document.getElementById("checkoutBtn").onclick = async () => {
+  const status = document.getElementById("status");
+  status.textContent = "Placing order...";
+  try {
+    const order = await api("/api/checkout", { method: "POST", body: JSON.stringify({
+      cart_id: cartId, email: document.getElementById("email").value, payment_token: document.getElementById("token").value }) });
+    status.textContent = `Paid ${money(order.total_cents)} - order ${order.order_id.slice(0, 8)}`;
+    await renderCart();
+    pollOrder(order.order_id);
+  } catch (e) { status.textContent = "Checkout failed: " + e.message; }
+};
+
+loadProducts().then(renderCart);
+</script>
+</body>
+</html>

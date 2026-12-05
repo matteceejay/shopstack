@@ -30,3 +30,6 @@ __pycache__/
 # Load test / SBOM outputs
 loadtest/results/
 *.sbom.json
+# Python packaging
+**/build/
+**/*.egg-info/

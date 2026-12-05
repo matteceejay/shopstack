@@ -1,0 +1,126 @@
+# Local ShopStack: 6 services + Postgres, Redis, SQS (ElasticMQ), Jaeger, Prometheus.
+#   docker compose up --build -d
+#   open http://localhost:8080   (shop)
+#   open http://localhost:16686  (traces)
+#   open http://localhost:9090   (metrics)
+
+x-otel-env: &otel-env
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+  OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+  OTEL_PYTHON_LOG_CORRELATION: "true"
+  OTEL_PYTHON_EXCLUDED_URLS: "healthz,readyz,metrics"
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment=local
+
+x-aws-local-env: &aws-local-env
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  AWS_ENDPOINT_URL_SQS: http://elasticmq:9324
+  ORDERS_QUEUE_NAME: orders
+
+x-service-urls: &service-urls
+  CATALOG_URL: http://catalog:8000
+  CART_URL: http://cart:8000
+  PAYMENT_URL: http://payment:8000
+  CHECKOUT_URL: http://checkout:8000
+
+services:
+  # ---------------- application ----------------
+  storefront:
+    build: { context: ./apps, dockerfile: Dockerfile, args: { SERVICE: storefront } }
+    environment:
+      <<: [*otel-env, *service-urls]
+      OTEL_SERVICE_NAME: storefront
+    ports: ["${STOREFRONT_PORT:-8080}:8000"]
+    depends_on: [catalog, cart, checkout]
+
+  catalog:
+    build: { context: ./apps, dockerfile: Dockerfile, args: { SERVICE: catalog } }
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: catalog
+
+  cart:
+    build: { context: ./apps, dockerfile: Dockerfile, args: { SERVICE: cart } }
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: cart
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis: { condition: service_healthy }
+
+  payment:
+    build: { context: ./apps, dockerfile: Dockerfile, args: { SERVICE: payment } }
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: payment
+
+  checkout:
+    build: { context: ./apps, dockerfile: Dockerfile, args: { SERVICE: checkout } }
+    environment:
+      <<: [*otel-env, *aws-local-env, *service-urls]
+      OTEL_SERVICE_NAME: checkout
+      DATABASE_URL: postgresql://shop:shop@postgres:5432/shop
+    depends_on:
+      postgres: { condition: service_healthy }
+      elasticmq: { condition: service_started }
+      cart: { condition: service_started }
+      payment: { condition: service_started }
+
+  order-worker:
+    build:
+      context: ./apps
+      dockerfile: Dockerfile
+      args:
+        SERVICE: order-worker
+        APP_CMD: python -m worker.main
+    environment:
+      <<: [*otel-env, *aws-local-env]
+      OTEL_SERVICE_NAME: order-worker
+      DATABASE_URL: postgresql://shop:shop@postgres:5432/shop
+      WORK_SECONDS: "0.2"
+    depends_on:
+      postgres: { condition: service_healthy }
+      elasticmq: { condition: service_started }
+      checkout: { condition: service_started }
+
+  # ---------------- backing services ----------------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop -d shop"]
+      interval: 3s
+      retries: 20
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  elasticmq:  # SQS-compatible queue for local runs; real SQS on AWS
+    image: softwaremill/elasticmq-native:latest
+    volumes: ["./local/elasticmq.conf:/opt/elasticmq.conf:ro"]
+    ports: ["9325:9325"]  # ElasticMQ UI
+
+  # ---------------- observability ----------------
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    ports: ["16686:16686"]
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes: ["./local/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+
+volumes:
+  pgdata:

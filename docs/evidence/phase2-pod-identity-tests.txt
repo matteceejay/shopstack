@@ -1,0 +1,47 @@
+# Phase 2 evidence: EKS Pod Identity least-privilege tests
+# Cluster: shopstack-dev (EKS 1.37, 2x t4g.medium arm64) - us-east-1
+# Each test runs a throwaway aws-cli pod under a specific Kubernetes service account.
+
+## Test 1 - checkout service account CAN send to the orders queue
+$ kubectl run send-ok -n shop --rm -i --restart=Never --image=public.ecr.aws/aws-cli/aws-cli:latest \
+    --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"checkout"}}' -- \
+    sqs send-message --region us-east-1 --queue-url "$QUEUE_URL" --message-body '{"order_id":"pod-identity-test"}'
+{
+    "MD5OfMessageBody": "f281290e90988a5a6020a974d7a010f8",
+    "MessageId": "937ce62b-9506-4351-8685-0e2d007448a2"
+}
+RESULT: PASS - send allowed
+
+## Test 2 - checkout service account CANNOT read from the orders queue
+$ kubectl run receive-denied -n shop --rm -i --restart=Never --image=public.ecr.aws/aws-cli/aws-cli:latest \
+    --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"checkout"}}' -- \
+    sqs receive-message --region us-east-1 --queue-url "$QUEUE_URL"
+aws: [ERROR]: An error occurred (AccessDenied) when calling the ReceiveMessage operation:
+User: arn:aws:sts::911167920081:assumed-role/shopstack-dev-checkout/eks-shopstack--receive-de-...
+is not authorized to perform: sqs:receivemessage on resource: arn:aws:sqs:us-east-1:911167920081:shopstack-dev-orders
+because no identity-based policy allows the sqs:receivemessage action.
+RESULT: PASS - receive denied (least privilege enforced)
+
+## Test 3 - order-worker service account CAN read from the orders queue
+$ kubectl run receive-ok -n shop --rm -i --restart=Never --image=public.ecr.aws/aws-cli/aws-cli:latest \
+    --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"order-worker"}}' -- \
+    sqs receive-message --region us-east-1 --queue-url "$QUEUE_URL" --wait-time-seconds 5
+{
+    "Messages": [
+        {
+            "MessageId": "937ce62b-9506-4351-8685-0e2d007448a2",
+            "ReceiptHandle": "<redacted>",
+            "MD5OfBody": "f281290e90988a5a6020a974d7a010f8",
+            "Body": "{\"order_id\":\"pod-identity-test\"}"
+        }
+    ]
+}
+RESULT: PASS - receive allowed
+
+## Test 4 - pods CANNOT reach the node's instance metadata (IMDSv2, hop limit 1)
+$ kubectl run imds-blocked -n shop --rm -i --restart=Never --image=curlimages/curl -- \
+    curl -s -m 3 -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 60" \
+    || echo "BLOCKED: pods cannot reach instance metadata"
+pod shop/imds-blocked terminated (Error)
+BLOCKED: pods cannot reach instance metadata
+RESULT: PASS - node credentials not reachable from pods

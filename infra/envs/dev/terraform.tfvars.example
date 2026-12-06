@@ -1,0 +1,15 @@
+owner = "matthew-oguguo"
+
+# Your public IP, so only you can reach the Kubernetes API.
+# Get it with: curl -s https://checkip.amazonaws.com
+cluster_endpoint_public_cidrs = ["203.0.113.10/32"]
+
+kubernetes_version         = "1.37"
+system_node_instance_types = ["t4g.medium"]
+
+# Optional: extra IAM roles that should be cluster-admin
+admin_principal_arns = []
+
+# Lab defaults
+ecr_force_delete           = true
+enable_interface_endpoints = false

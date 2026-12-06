@@ -17,8 +17,8 @@ $ kubectl run receive-denied -n shop --rm -i --restart=Never --image=public.ecr.
     --overrides='{"apiVersion":"v1","spec":{"serviceAccountName":"checkout"}}' -- \
     sqs receive-message --region us-east-1 --queue-url "$QUEUE_URL"
 aws: [ERROR]: An error occurred (AccessDenied) when calling the ReceiveMessage operation:
-User: arn:aws:sts::911167920081:assumed-role/shopstack-dev-checkout/eks-shopstack--receive-de-...
-is not authorized to perform: sqs:receivemessage on resource: arn:aws:sqs:us-east-1:911167920081:shopstack-dev-orders
+User: arn:aws:sts::<account-id>:assumed-role/shopstack-dev-checkout/eks-shopstack--receive-de-...
+is not authorized to perform: sqs:receivemessage on resource: arn:aws:sqs:us-east-1:<account-id>:shopstack-dev-orders
 because no identity-based policy allows the sqs:receivemessage action.
 RESULT: PASS - receive denied (least privilege enforced)
 

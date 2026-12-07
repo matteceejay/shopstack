@@ -1,0 +1,20 @@
+# Kyverno Helm values (lab sizing). Argo CD takes over this release in Phase 4.
+# Production: 3 admission controller replicas spread across AZs.
+admissionController:
+  replicas: 1
+  container:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+
+backgroundController:
+  replicas: 1
+
+cleanupController:
+  replicas: 1
+
+reportsController:
+  replicas: 1

@@ -57,3 +57,37 @@ module "aws_load_balancer_controller_role" {
   policy_json     = file("${path.module}/policies/aws-load-balancer-controller-iam-policy.json")
   tags            = local.tags
 }
+
+
+# Kyverno admission controller: read-only ECR access to fetch image signatures,
+# SBOM attestations and manifests when verifying images at admission (Phase 3).
+data "aws_iam_policy_document" "kyverno" {
+  statement {
+    sid       = "EcrAuthToken"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid = "ReadImagesSignaturesAttestations"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:DescribeImages",
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:ListImages",
+    ]
+    resources = module.ecr.repository_arns
+  }
+}
+
+module "kyverno_role" {
+  source = "../../modules/pod-identity-role"
+
+  name            = "${local.name}-kyverno"
+  cluster_name    = module.eks.cluster_name
+  namespace       = "kyverno"
+  service_account = "kyverno-admission-controller"
+  policy_json     = data.aws_iam_policy_document.kyverno.json
+  tags            = local.tags
+}

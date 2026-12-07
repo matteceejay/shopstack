@@ -1,0 +1,57 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommits"
+  ],
+  "timezone": "America/New_York",
+  "schedule": ["before 9am on saturday"],
+  "prConcurrentLimit": 5,
+  "labels": ["dependencies"],
+  "pip_requirements": {
+    "managerFilePatterns": ["/(^|/)constraints\\.txt$/", "/(^|/)requirements.*\\.txt$/"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Tool versions pinned in workflow env vars (Semgrep, Trivy)",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+:\\s*\"(?<currentValue>[^\"]+)\""
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "OpenTelemetry packages must move together (1.46 broke FastAPI)",
+      "groupName": "opentelemetry",
+      "matchPackageNames": ["/^opentelemetry-/"]
+    },
+    {
+      "description": "boto3 and botocore release in lockstep",
+      "groupName": "aws-sdk",
+      "matchPackageNames": ["boto3", "botocore"]
+    },
+    {
+      "description": "psycopg packages move together",
+      "groupName": "psycopg",
+      "matchPackageNames": ["/^psycopg/"]
+    },
+    {
+      "description": "Group GitHub Actions digest/minor updates into one weekly PR",
+      "groupName": "github-actions",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"]
+    },
+    {
+      "description": "Terraform providers",
+      "groupName": "terraform-providers",
+      "matchManagers": ["terraform"]
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "schedule": ["at any time"]
+  }
+}

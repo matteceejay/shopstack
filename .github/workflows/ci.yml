@@ -1,0 +1,300 @@
+# ShopStack CI: test -> SAST -> build -> scan -> push -> sign -> SBOM -> provenance
+#
+# Pull requests: tests, Semgrep, image build + Trivy gate. No AWS access, nothing pushed.
+# main branch:   all of the above, then multi-arch push to ECR, Cosign keyless signature,
+#                CycloneDX SBOM attestation, SLSA build provenance (public repos).
+#
+# Kyverno in the cluster only admits images signed by THIS workflow on main
+# (identity: https://github.com/<owner>/shopstack/.github/workflows/ci.yml@refs/heads/main).
+
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - ".github/workflows/ci.yml"
+      - ".trivyignore"
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - ".github/workflows/ci.yml"
+      - ".trivyignore"
+  workflow_dispatch:
+
+# Least privilege by default; jobs ask for more only where needed
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.12"
+  # renovate: datasource=pypi depName=semgrep
+  SEMGREP_VERSION: "1.188.0"
+  # renovate: datasource=github-releases depName=aquasecurity/trivy
+  TRIVY_VERSION: "v0.76.2"
+  IS_MAIN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
+jobs:
+  # ---------------------------------------------------------------- unit tests
+  test:
+    name: test (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [catalog, cart, payment, checkout]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies (pinned by constraints.txt)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -c apps/constraints.txt ./apps/common \
+            -r apps/requirements-dev.txt -r apps/${{ matrix.service }}/requirements.txt
+
+      - name: Run tests
+        working-directory: apps/${{ matrix.service }}
+        run: python -m pytest -q
+
+  # ---------------------------------------------------------------- SAST
+  semgrep:
+    name: semgrep (SAST)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Semgrep
+        run: pip install "semgrep==${SEMGREP_VERSION}"
+
+      - name: Scan application code and Dockerfile
+        run: |
+          semgrep scan \
+            --config p/python \
+            --config p/dockerfile \
+            --config p/secrets \
+            --metrics=off \
+            --error \
+            --sarif --output semgrep.sarif \
+            apps/
+
+      - name: Upload Semgrep report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: semgrep-sarif
+          path: semgrep.sarif
+          retention-days: 14
+
+  # ---------------------------------------------------------------- build, scan, publish
+  build:
+    name: image (${{ matrix.service }})
+    needs: [test, semgrep]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write          # OIDC: AWS role + Sigstore keyless signing
+      attestations: write      # GitHub build provenance
+      artifact-metadata: write # link provenance to the artifact
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [storefront, catalog, cart, checkout, payment, order-worker]
+        include:
+          - app_cmd: "uvicorn app.main:app --host 0.0.0.0 --port 8000"
+          - service: order-worker
+            app_cmd: "python -m worker.main"
+    env:
+      SERVICE: ${{ matrix.service }}
+      REPOSITORY: shopstack/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Compute immutable image tag
+        id: meta
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # 1. Build for amd64 and load locally - scan BEFORE anything is published
+      - name: Build (local, for scanning)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: apps
+          file: apps/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          provenance: false
+          sbom: false
+          tags: local/${{ env.SERVICE }}:${{ steps.meta.outputs.tag }}
+          build-args: |
+            SERVICE=${{ matrix.service }}
+            VERSION=${{ steps.meta.outputs.tag }}
+            APP_CMD=${{ matrix.app_cmd }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+      # Trivy installed from a pinned release + checksum (no third-party action).
+      # aquasecurity/trivy-action tags were hijacked in March 2026 (CVE-2026-33634).
+      - name: Install Trivy (pinned, checksum-verified)
+        run: |
+          V="${TRIVY_VERSION#v}"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}/trivy_${V}_Linux-64bit.tar.gz"
+          curl -fsSLO "https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}/trivy_${V}_checksums.txt"
+          grep " trivy_${V}_Linux-64bit.tar.gz$" "trivy_${V}_checksums.txt" | sha256sum -c -
+          tar -xzf "trivy_${V}_Linux-64bit.tar.gz" trivy
+          sudo install -m 0755 trivy /usr/local/bin/trivy
+          trivy --version
+
+      - name: Trivy gate (fail on fixable HIGH/CRITICAL)
+        run: |
+          trivy image \
+            --scanners vuln \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --ignorefile .trivyignore \
+            --exit-code 1 \
+            --format table \
+            "local/${SERVICE}:${{ steps.meta.outputs.tag }}"
+
+      # ---------- everything below runs only on main ----------
+      - name: Configure AWS credentials (OIDC, no stored keys)
+        if: env.IS_MAIN == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_CI_IMAGE_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gha-${{ matrix.service }}-${{ github.run_id }}
+
+      - name: Log in to Amazon ECR
+        if: env.IS_MAIN == 'true'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      # 2. Build multi-arch (amd64 + arm64/Graviton) and push. amd64 layers come from cache.
+      - name: Build and push (multi-arch)
+        if: env.IS_MAIN == 'true'
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: apps
+          file: apps/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}:${{ steps.meta.outputs.tag }}
+          build-args: |
+            SERVICE=${{ matrix.service }}
+            VERSION=${{ steps.meta.outputs.tag }}
+            APP_CMD=${{ matrix.app_cmd }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+      - name: Install Cosign
+        if: env.IS_MAIN == 'true'
+        uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22 # v4.1.0
+
+      # 3. Keyless signature: short-lived cert from Fulcio bound to this workflow's
+      #    GitHub OIDC identity, recorded in the public Rekor transparency log.
+      - name: Sign image (Cosign keyless)
+        if: env.IS_MAIN == 'true'
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}@${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$IMAGE"
+
+      # 4. SBOM (CycloneDX) generated from the pushed image, attached as a signed attestation
+      - name: Generate SBOM (Syft)
+        if: env.IS_MAIN == 'true'
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}@${{ steps.push.outputs.digest }}
+          format: cyclonedx-json
+          output-file: sbom-${{ matrix.service }}.cdx.json
+          upload-artifact: false
+
+      - name: Attest SBOM (Cosign keyless)
+        if: env.IS_MAIN == 'true'
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}@${{ steps.push.outputs.digest }}
+        run: |
+          cosign attest --yes \
+            --type cyclonedx \
+            --predicate "sbom-${SERVICE}.cdx.json" \
+            "$IMAGE"
+
+      # 5. SLSA build provenance (GitHub artifact attestations: free for public repos)
+      - name: Attest build provenance (SLSA)
+        if: env.IS_MAIN == 'true' && github.event.repository.visibility == 'public'
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
+        with:
+          subject-name: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      # 6. Prove it: verify exactly what Kyverno will verify at admission
+      - name: Verify signature and SBOM attestation
+        if: env.IS_MAIN == 'true'
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}@${{ steps.push.outputs.digest }}
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/ci.yml@refs/heads/main
+          ISSUER: https://token.actions.githubusercontent.com
+        run: |
+          cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$IMAGE" > /dev/null
+          cosign verify-attestation --type cyclonedx \
+            --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$IMAGE" > /dev/null
+          echo "Signature and SBOM attestation verified for $IMAGE"
+
+      - name: Record image for deployment
+        if: env.IS_MAIN == 'true'
+        env:
+          IMAGE_REPO: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORY }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p image-refs
+          printf '{"service":"%s","repository":"%s","tag":"%s","digest":"%s"}\n' \
+            "$SERVICE" "$IMAGE_REPO" "$TAG" "$DIGEST" > "image-refs/${SERVICE}.json"
+          {
+            echo "### ${SERVICE}"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Image | \`${IMAGE_REPO}:${TAG}\` |"
+            echo "| Digest | \`${DIGEST}\` |"
+            echo "| Platforms | linux/amd64, linux/arm64 |"
+            echo "| Signed | Cosign keyless (verified) |"
+            echo "| SBOM | CycloneDX attestation (verified) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SBOM and image reference
+        if: env.IS_MAIN == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-${{ matrix.service }}
+          path: |
+            sbom-${{ matrix.service }}.cdx.json
+            image-refs/${{ matrix.service }}.json
+          retention-days: 7

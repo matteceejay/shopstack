@@ -1,0 +1,56 @@
+# Admission control for the PCI-scoped namespace (label shopstack.io/verify-images=true).
+# A pod is admitted only if EVERY ShopStack image:
+#   1. is signed (Cosign keyless) by the ci.yml workflow on main of our repo, and
+#   2. carries a signed CycloneDX SBOM attestation from that same workflow.
+# Tags are rewritten to digests at admission, so what was verified is what runs.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: shopstack-verify-images
+  annotations:
+    policies.kyverno.io/title: Verify ShopStack image signatures and SBOMs
+    policies.kyverno.io/category: Software Supply Chain Security
+    policies.kyverno.io/severity: high
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 15
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchLabels:
+        shopstack.io/verify-images: "true"
+  matchImageReferences:
+    - glob: "/shopstack/*"
+  credentials:
+    providers:
+      - amazon
+  attestors:
+    - name: shopstackci
+      cosign:
+        keyless:
+          identities:
+            - subject: "https://github.com/matteceejay/shopstack/.github/workflows/ci.yml@refs/heads/main"
+              issuer: "https://token.actions.githubusercontent.com"
+        ctlog:
+          url: "https://rekor.sigstore.dev"
+  attestations:
+    - name: sbom
+      intoto:
+        type: https://cyclonedx.org/bom
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: true
+    required: true
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.shopstackci])).all(e, e > 0)
+      message: "Image is not signed by the ShopStack CI workflow on main"
+    - expression: >-
+        images.containers.map(image, verifyAttestationSignatures(image, attestations.sbom, [attestors.shopstackci])).all(e, e > 0)
+      message: "Image has no signed CycloneDX SBOM attestation from the ShopStack CI workflow"

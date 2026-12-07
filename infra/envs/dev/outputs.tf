@@ -56,5 +56,6 @@ output "pod_identity_roles" {
     checkout                     = module.checkout_role.role_arn
     order_worker                 = module.order_worker_role.role_arn
     aws_load_balancer_controller = module.aws_load_balancer_controller_role.role_arn
+    kyverno                      = module.kyverno_role.role_arn
   }
 }

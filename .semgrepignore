@@ -1,0 +1,4 @@
+# Paths Semgrep should not scan
+**/tests/
+**/.venv/
+**/__pycache__/

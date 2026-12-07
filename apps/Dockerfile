@@ -30,6 +30,11 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     APP_VERSION=${VERSION} \
     APP_CMD=${APP_CMD}
+# NEW: apply Debian security updates published after the base image was built
+# (e.g. openssl 3.5.10, zstd deb13u1). Keeps the Trivy gate green without ignores.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home app
 WORKDIR /app

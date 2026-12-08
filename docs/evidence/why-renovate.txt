@@ -1,0 +1,53 @@
+Renovate on ShopStack: What It Does and How to Use It
+Dec 7, 2026 · @Matthew
+What Renovate is
+Renovate is a bot that watches every version number pinned in the repo and opens a pull request whenever a newer version comes out, so nobody has to check for updates by hand.
+Why ShopStack needs it
+ShopStack pins versions everywhere on purpose. Pinning keeps builds reproducible and blocks hijacked tags, but pinned versions slowly go stale.
+Where
+What is pinned
+Why it is pinned
+apps/constraints.txt
+FastAPI 0.165.0, OpenTelemetry 1.45.3, boto3 and the rest
+Reproducible builds (OpenTelemetry 1.46 broke FastAPI)
+ci.yml
+Every GitHub Action, by commit SHA
+A hijacked tag, like the March 2026 Trivy attack, cannot run in the pipeline
+ci.yml
+TRIVY_VERSION, SEMGREP_VERSION
+Scanners do not change under us
+apps/Dockerfile
+python:3.12-slim
+Known base image
+infra/
+AWS provider ~> 6.0
+Terraform stability
+Without updates, in six months the stack would run old OpenSSL, old FastAPI and old actions with known CVEs, and nobody would notice. Updating dozens of pins by hand is tedious, so teams stop doing it. Renovate keeps the safety of pinning and still keeps everything current.
+How it works day to day
+Renovate proposes, the pipeline tests, and a person decides. In this setup Renovate never merges anything on its own.
+1.  On Saturday mornings (the schedule in renovate.json), Renovate checks each pinned version against its source: PyPI, GitHub releases, Docker Hub and the Terraform registry.
+2.  It opens a PR per update or group, for example "Update opentelemetry to 1.47" with all OpenTelemetry packages bumped together.
+3.  The full pipeline runs on that PR: tests, Semgrep, image build and the Trivy gate.
+4.  Green means merge. Red means the update broke something, found on a PR instead of in production, as OpenTelemetry 1.46 would have been.
+5.  Security fixes skip the schedule: vulnerabilityAlerts opens them at any time, labelled security.
+What to look for after installing
+Renovate mostly works inside GitHub. The Dependency Dashboard issue is the closest thing to a Renovate UI.
+Right after installing
+• A "Configure Renovate" PR: merge it.
+• Or no PR at all: the repo already has a renovate.json, so Renovate may skip onboarding and start working.
+The Dependency Dashboard issue (Issues tab)
+• Open: update PRs waiting for review.
+• Pending or awaiting schedule: updates found but held until Saturday, each with a checkbox to open it now.
+• Detected dependencies: confirm constraints.txt, ci.yml (actions plus the Trivy and Semgrep versions), the Dockerfile and the Terraform providers all appear. A missing one means its pattern in renovate.json did not match.
+• Errors or warnings, for example a problem in renovate.json.
+PRs labelled dependencies or security
+• Old and new version, with release notes.
+• Age, Adoption, Passing and Confidence badges: a version released yesterday with low adoption is riskier than one that has been out two weeks.
+Mend Developer Portal (developer.mend.io)
+Sign in with GitHub to see Renovate's run logs for the repo. Use it only when something seems off, such as no PRs appearing or a dependency not detected. Mend is the company behind Renovate.
+Weekly routine (about 5 minutes)
+1.  Open the Dependency Dashboard issue.
+2.  For each Renovate PR, check that the pipeline is green and skim the release notes for breaking changes.
+3.  Green with no breaking changes: merge. Red: read the failing check; it is usually a real incompatibility, so close the PR or leave a comment. Renovate does not reopen a closed PR for the same version.
+What to tell a recruiter
+"Everything in the project is pinned: Python packages through a constraints file, GitHub Actions by commit SHA, scanner versions and Terraform providers. That makes builds reproducible and protects against hijacked tags. Pinned versions go stale, though, so Renovate opens grouped update PRs weekly and security fixes immediately. Every update has to pass the same tests, SAST and Trivy gate as application code before I merge it. When OpenTelemetry 1.46 broke FastAPI, that kind of change shows up as a red PR, not a production incident."

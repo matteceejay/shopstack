@@ -3,20 +3,30 @@
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests",
+    "docker:pinDigests",
     ":semanticCommits"
   ],
   "timezone": "America/New_York",
-  "schedule": ["before 9am on saturday"],
+  "schedule": [
+    "before 9am on saturday"
+  ],
   "prConcurrentLimit": 5,
-  "labels": ["dependencies"],
+  "labels": [
+    "dependencies"
+  ],
   "pip_requirements": {
-    "managerFilePatterns": ["/(^|/)constraints\\.txt$/", "/(^|/)requirements.*\\.txt$/"]
+    "managerFilePatterns": [
+      "/(^|/)constraints\\.txt$/",
+      "/(^|/)requirements.*\\.txt$/"
+    ]
   },
   "customManagers": [
     {
       "customType": "regex",
       "description": "Tool versions pinned in workflow env vars (Semgrep, Trivy)",
-      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+:\\s*\"(?<currentValue>[^\"]+)\""
       ]
@@ -26,32 +36,95 @@
     {
       "description": "OpenTelemetry packages must move together (1.46 broke FastAPI)",
       "groupName": "opentelemetry",
-      "matchPackageNames": ["/^opentelemetry-/"]
+      "matchPackageNames": [
+        "/^opentelemetry-/"
+      ]
     },
     {
       "description": "boto3 and botocore release in lockstep",
       "groupName": "aws-sdk",
-      "matchPackageNames": ["boto3", "botocore"]
+      "matchPackageNames": [
+        "boto3",
+        "botocore"
+      ]
     },
     {
       "description": "psycopg packages move together",
       "groupName": "psycopg",
-      "matchPackageNames": ["/^psycopg/"]
+      "matchPackageNames": [
+        "/^psycopg/"
+      ]
     },
     {
       "description": "Group GitHub Actions digest/minor updates into one weekly PR",
       "groupName": "github-actions",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"]
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pinDigest"
+      ]
     },
     {
       "description": "Terraform providers",
       "groupName": "terraform-providers",
-      "matchManagers": ["terraform"]
+      "matchManagers": [
+        "terraform"
+      ]
+    },
+    {
+      "description": "Stay on Python 3.12 until we deliberately test a newer runtime (wheels, OTel, psycopg)",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "allowedVersions": "<3.13"
+    },
+    {
+      "description": "Database majors need a data migration plan, never an automatic PR",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "postgres",
+        "redis"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Security scanners: wait a week before adopting (Trivy release was hijacked in March 2026)",
+      "matchDepNames": [
+        "aquasecurity/trivy",
+        "semgrep"
+      ],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Major updates get their own PR and a 'major' label to review release notes",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "addLabels": [
+        "major"
+      ]
     }
   ],
   "vulnerabilityAlerts": {
-    "labels": ["security"],
-    "schedule": ["at any time"]
-  }
+    "labels": [
+      "security"
+    ],
+    "schedule": [
+      "at any time"
+    ]
+  },
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict"
 }

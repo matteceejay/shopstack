@@ -1,0 +1,5 @@
+catalog:53a416289aaf SBOM: 151 software components (OS packages + Python libraries), 2970 total catalogued entries incl. files
+
+
+"Every image ships with a signed CycloneDX SBOM. The catalog service, for example, has 151 tracked components,
+so when a new CVE drops we can find which images are affected in seconds instead of rebuilding to check."

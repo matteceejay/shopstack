@@ -1,0 +1,17 @@
+Every image goes through a gated pipeline. Unit tests and Semgrep run first.
+Then the image is built and Trivy scans it before anything is published;
+a fixable high or critical CVE stops the build. Only main can push,
+using GitHub OIDC with no stored AWS keys. Images are built for amd64 and Graviton arm64, s
+igned keylessly with Cosign through Sigstore, and get a signed CycloneDX SBOM from Syft plus SLSA build provenance.
+In the cluster, Kyverno only admits images into the PCI namespace if they're ours, signed by that exact workflow on main,
+ and carry the SBOM attestation. It also rewrites tags to digests, so what was verified is what runs.
+ I can demo an unsigned image being rejected live. After the March 2026 Trivy GitHub Action compromise,
+ I pinned every action to a commit SHA and install Trivy from a checksum-verified release.
+ Renovate keeps all of it updated through PRs that have to pass the same gates."
+
+
+ The first time the pipeline ran, the Trivy gate blocked every image.
+ he upstream Python base image shipped with OpenSSL and zstd versions that Debian had already patched.
+ Instead of suppressing the CVEs, I applied the security updates at build time,
+ so the published image had zero fixable high or critical findings.
+ Ignores are only for unfixed issues, and each one needs an owner, a reason and an expiry date."

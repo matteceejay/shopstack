@@ -1,0 +1,2 @@
+cd ~/Documents/projects/shopstack
+pbpaste > docs/evidence/phase3-admission-tests.txt

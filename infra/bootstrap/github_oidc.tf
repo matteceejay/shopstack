@@ -18,6 +18,12 @@ data "aws_iam_openid_connect_provider" "github" {
 
 locals {
   github_oidc_arn = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
+
+  # GitHub's immutable subject includes numeric owner/repo IDs, so a deleted and
+  # re-created repo with the same name can never assume this role.
+  use_immutable_subject = var.github_owner_id != "" && var.github_repo_id != ""
+
+  github_main_subject = local.use_immutable_subject ? "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}:ref:refs/heads/main" : "repo:${var.github_owner}/${var.github_repo}:ref:refs/heads/main"
 }
 
 # Trust policy: ONLY the main branch of this repo can assume the image-push role.
@@ -41,7 +47,7 @@ data "aws_iam_policy_document" "ci_image_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_owner}/${var.github_repo}:ref:refs/heads/main"]
+      values   = [local.github_main_subject]
     }
   }
 }

@@ -1,0 +1,4 @@
+The first OIDC role assumption failed because the repo uses GitHub's immutable subject claim,
+which includes numeric owner and repo IDs. I updated the trust policy to match it exactly.
+That also protects against 'repo resurrection': if the repo were ever deleted and someone
+recreated one with the same name, their workflows still couldn't assume the role."

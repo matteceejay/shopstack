@@ -21,7 +21,7 @@ spec:
         shopstack.io/verify-images: "true"
   validations:
     - expression: >-
-        object.spec.containers.all(c, c.image.startsWith('/shopstack/')) &&
+        object.spec.containers.all(c, c.image.startsWith('911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/')) &&
         (!has(object.spec.initContainers) ||
-          object.spec.initContainers.all(c, c.image.startsWith('/shopstack/')))
+          object.spec.initContainers.all(c, c.image.startsWith('911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/')))
       message: "Only ShopStack images from our ECR registry may run in PCI-scoped namespaces"

@@ -1,4 +1,4 @@
-# Phase 2 evidence: EKS Pod Identity least-privilege tests
+# EKS Pod Identity least-privilege tests
 # Cluster: shopstack-dev (EKS 1.37, 2x t4g.medium arm64) - us-east-1
 # Each test runs a throwaway aws-cli pod under a specific Kubernetes service account.
 

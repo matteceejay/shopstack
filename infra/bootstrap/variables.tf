@@ -43,6 +43,18 @@ variable "github_repo" {
   default     = "shopstack"
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub owner ID, for the immutable OIDC subject (gh api repos/OWNER/REPO --jq .owner.id)"
+  type        = string
+  default     = ""
+}
+
+variable "github_repo_id" {
+  description = "Numeric GitHub repo ID, for the immutable OIDC subject (gh api repos/OWNER/REPO --jq .id)"
+  type        = string
+  default     = ""
+}
+
 variable "create_github_oidc_provider" {
   description = "Set to false if the account already has the GitHub OIDC provider"
   type        = bool

@@ -40,6 +40,15 @@
         "/^opentelemetry-/"
       ]
     },
+
+        {
+      "description": "OTel contrib packages use beta versions (0.67b1) that ship in lockstep with 1.46.x",
+      "matchPackageNames": [
+        "/^opentelemetry-/"
+      ],
+      "ignoreUnstable": false
+    },
+
     {
       "description": "boto3 and botocore release in lockstep",
       "groupName": "aws-sdk",

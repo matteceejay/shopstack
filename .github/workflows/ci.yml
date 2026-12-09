@@ -298,3 +298,55 @@ jobs:
             sbom-${{ matrix.service }}.cdx.json
             image-refs/${{ matrix.service }}.json
           retention-days: 7
+
+
+
+  # ------------------------------------------------------------- promote (GitOps)
+  # Writes new image tags + digests into gitops/services/*/values.yaml and commits.
+  # Argo CD sees the commit and rolls out. CI never touches the cluster:
+  # every deploy is a reviewable commit, and `git revert` is a rollback.
+  promote:
+    name: promote to dev
+    needs: [build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: promote-dev
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Download image references
+        uses: actions/download-artifact@v5
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+
+      - name: Update gitops values
+        run: |
+          chmod +x scripts/set-image-refs.sh
+          scripts/set-image-refs.sh --from-dir release/image-refs
+
+      - name: Commit and push
+        env:
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          if git diff --quiet -- gitops/services; then
+            echo "No image changes"; exit 0
+          fi
+          git config user.name "shopstack-ci[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gitops/services
+          git commit -m "deploy(dev): images from ${SHORT_SHA::12}" \
+            -m "Built, scanned, signed and attested by run ${{ github.run_id }}."
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            echo "push rejected (main moved) - rebasing, attempt $attempt"
+            git pull --rebase origin main
+          done
+          exit 1

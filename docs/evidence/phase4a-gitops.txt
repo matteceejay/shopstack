@@ -1,0 +1,86 @@
+]633;E;{   echo "== Argo CD applications"\x3b kubectl -n argocd get applications\x3b   echo\x3b echo "== shop namespace"\x3b kubectl -n shop get deploy,pods,svc,ingress,networkpolicy,pdb\x3b   echo\x3b echo "== data namespace"\x3b kubectl -n data get statefulset,deploy,pvc,networkpolicy\x3b   echo\x3b echo "== ALB"\x3b echo "http://$ALB"\x3b curl -s -o /dev/null -w 'readyz: %{http_code}\\n' "http://$ALB/readyz"\x3b   echo\x3b echo "== GitOps promote commits"\x3b git log --oneline -5 | grep 'deploy(dev)'\x3b } > docs/evidence/phase4a-gitops.txt;5587814e-a23e-44e7-902c-bd7a7037bdde]633;C== Argo CD applications
+NAME                           SYNC STATUS   HEALTH STATUS
+argo-rollouts                  Synced        Healthy
+aws-load-balancer-controller   Synced        Healthy
+data                           Synced        Healthy
+kube-prometheus-stack          Synced        Healthy
+kyverno                        Synced        Healthy
+kyverno-policies               Synced        Healthy
+namespaces                     Synced        Healthy
+root                           OutOfSync     Healthy
+shop-cart                      Synced        Healthy
+shop-catalog                   Synced        Healthy
+shop-checkout                  Synced        Healthy
+shop-order-worker              Synced        Healthy
+shop-payment                   Synced        Healthy
+shop-storefront                Synced        Healthy
+storage                        Synced        Healthy
+
+== shop namespace
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/cart           1/1     1            1           12m
+deployment.apps/catalog        2/2     2            2           12m
+deployment.apps/checkout       2/2     2            2           12m
+deployment.apps/order-worker   1/1     1            1           12m
+deployment.apps/payment        2/2     2            2           12m
+deployment.apps/storefront     2/2     2            2           12m
+
+NAME                                READY   STATUS    RESTARTS   AGE
+pod/cart-8469fbfdcb-n9bq4           1/1     Running   0          12m
+pod/catalog-698f966549-7cndx        1/1     Running   0          12m
+pod/catalog-698f966549-stdzn        1/1     Running   0          12m
+pod/checkout-5cd57554d4-8fkx8       1/1     Running   0          12m
+pod/checkout-5cd57554d4-vgmmw       1/1     Running   0          12m
+pod/order-worker-7d4cff4fbb-55nfq   1/1     Running   0          12m
+pod/payment-5796fcf649-dnjln        1/1     Running   0          12m
+pod/payment-5796fcf649-nktl7        1/1     Running   0          12m
+pod/storefront-b57899ddd-qnvrx      1/1     Running   0          12m
+pod/storefront-b57899ddd-zprfg      1/1     Running   0          12m
+
+NAME                   TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)   AGE
+service/cart           ClusterIP   172.20.103.21    <none>        80/TCP    12m
+service/catalog        ClusterIP   172.20.26.224    <none>        80/TCP    12m
+service/checkout       ClusterIP   172.20.122.64    <none>        80/TCP    12m
+service/order-worker   ClusterIP   172.20.186.130   <none>        80/TCP    12m
+service/payment        ClusterIP   172.20.179.127   <none>        80/TCP    12m
+service/storefront     ClusterIP   172.20.160.158   <none>        80/TCP    12m
+
+NAME                                   CLASS   HOSTS   ADDRESS                                                              PORTS   AGE
+ingress.networking.k8s.io/storefront   alb     *       k8s-shop-storefro-49c3f520a9-677004651.us-east-1.elb.amazonaws.com   80      12m
+
+NAME                                                   POD-SELECTOR                          AGE
+networkpolicy.networking.k8s.io/cart                   app.kubernetes.io/name=cart           12m
+networkpolicy.networking.k8s.io/catalog                app.kubernetes.io/name=catalog        12m
+networkpolicy.networking.k8s.io/checkout               app.kubernetes.io/name=checkout       12m
+networkpolicy.networking.k8s.io/default-deny-ingress   <none>                                25m
+networkpolicy.networking.k8s.io/order-worker           app.kubernetes.io/name=order-worker   12m
+networkpolicy.networking.k8s.io/payment                app.kubernetes.io/name=payment        12m
+networkpolicy.networking.k8s.io/storefront             app.kubernetes.io/name=storefront     12m
+
+NAME                                    MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/catalog      1               N/A               1                     12m
+poddisruptionbudget.policy/checkout     1               N/A               1                     12m
+poddisruptionbudget.policy/payment      1               N/A               1                     12m
+poddisruptionbudget.policy/storefront   1               N/A               1                     12m
+
+== data namespace
+NAME                        READY   AGE
+statefulset.apps/postgres   1/1     12m
+
+NAME                    READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/redis   1/1     1            1           12m
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-208d8a1b-5ebd-4bd1-927a-7612a0805a99   10Gi       RWO            gp3            <unset>                 12m
+
+NAME                                                             POD-SELECTOR                      AGE
+networkpolicy.networking.k8s.io/default-deny-ingress             <none>                            25m
+networkpolicy.networking.k8s.io/postgres-allow-orders-services   app.kubernetes.io/name=postgres   12m
+networkpolicy.networking.k8s.io/redis-allow-cart                 app.kubernetes.io/name=redis      12m
+
+== ALB
+http://k8s-shop-storefro-49c3f520a9-677004651.us-east-1.elb.amazonaws.com
+readyz: 200
+
+== GitOps promote commits
+81c4d5e deploy(dev): images from f2074cf756be

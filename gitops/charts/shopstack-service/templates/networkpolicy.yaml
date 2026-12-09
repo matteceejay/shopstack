@@ -1,0 +1,45 @@
+{{- if .Values.networkPolicy.enabled }}
+# Who may connect to this service. Everything else is blocked by the namespace
+# default-deny policy (PCI DSS req. 1: segment the cardholder data environment).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "svc.name" . }}
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "svc.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    {{- if .Values.metrics.enabled }}
+    # Prometheus scrapes /metrics
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.allowMetricsFromNamespace }}
+      ports:
+        - port: {{ .Values.containerPort }}
+    {{- end }}
+    {{- with .Values.networkPolicy.allowFromApps }}
+    - from:
+        {{- range . }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+        {{- end }}
+      ports:
+        - port: {{ $.Values.containerPort }}
+    {{- end }}
+    {{- with .Values.networkPolicy.allowFromCidrs }}
+    - from:
+        {{- range . }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        - port: {{ $.Values.containerPort }}
+    {{- end }}
+{{- end }}

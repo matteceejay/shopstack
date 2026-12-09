@@ -1,0 +1,50 @@
+# One Argo CD Application per folder in gitops/services/.
+# Adding a service = adding gitops/services/<name>/values.yaml (golden path).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: shop-services
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/matteceejay/shopstack.git
+        revision: main
+        files:
+          - path: gitops/services/*/values.yaml
+  template:
+    metadata:
+      name: "shop-{{ .path.basename }}"
+      labels:
+        app.kubernetes.io/part-of: shopstack
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: shopstack
+      source:
+        repoURL: https://github.com/matteceejay/shopstack.git
+        targetRevision: main
+        path: gitops/charts/shopstack-service
+        helm:
+          releaseName: "{{ .path.basename }}"
+          valueFiles:
+            - "../../services/{{ .path.basename }}/values.yaml"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: shop
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - ServerSideApply=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 3m

@@ -1,0 +1,25 @@
+# checkout: places orders (Postgres) and publishes them to SQS.
+# AWS access: EKS Pod Identity role for shop/checkout (Terraform, Phase 2).
+image:
+  repository: 911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/checkout
+  tag: "c51e59fa02f5"
+  digest: "sha256:bf70d267027bea020c2f55804c1d124276e4d268cc43e262e5341557096c202a"
+replicaCount: 2
+env:
+  - name: AWS_REGION
+    value: us-east-1
+  - name: ORDERS_QUEUE_URL
+    value: https://sqs.us-east-1.amazonaws.com/911167920081/shopstack-dev-orders
+  - name: CATALOG_URL
+    value: http://catalog
+  - name: CART_URL
+    value: http://cart
+  - name: PAYMENT_URL
+    value: http://payment
+  - name: DATABASE_URL
+    valueFrom:
+      secretKeyRef:
+        name: orders-db
+        key: url
+networkPolicy:
+  allowFromApps: [storefront]

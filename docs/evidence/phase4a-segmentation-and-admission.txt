@@ -1,0 +1,13 @@
+== PCI segmentation (Kubernetes NetworkPolicy, VPC CNI)
+storefront -> payment: BLOCKED (expected)
+checkout   -> payment: 200
+  ALLOWED (expected)
+
+== Kyverno admission in PCI namespace
+Error from server (Forbidden): pods "rogue" is forbidden: violates PodSecurity "restricted:latest": allowPrivilegeEscalation != false (container "rogue" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "rogue" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "rogue" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "rogue" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+
+== Running image (pinned by digest)
+911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/checkout:f2074cf756be@sha256:f5b242202879d6891b37b05b5ee6960845022446b1cc17a380835411dd790f57
+
+== Kyverno: PSA-compliant pod with an unsigned public image
+Error from server: admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy shopstack-restrict-registries failed: Only ShopStack images from our ECR registry may run in PCI-scoped namespaces

@@ -32,6 +32,9 @@ ENV PATH="/opt/venv/bin:$PATH" \
     APP_CMD=${APP_CMD}
 # NEW: apply Debian security updates published after the base image was built
 # (e.g. openssl 3.5.10, zstd deb13u1). Keeps the Trivy gate green without ignores.
+# APT_CACHE_BUST changes every CI run (github.run_id), so this layer is never
+# reused from the build cache and always picks up the latest Debian fixes.
+ARG APT_CACHE_BUST=local
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*

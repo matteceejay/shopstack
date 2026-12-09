@@ -152,6 +152,7 @@ jobs:
             SERVICE=${{ matrix.service }}
             VERSION=${{ steps.meta.outputs.tag }}
             APP_CMD=${{ matrix.app_cmd }}
+            APT_CACHE_BUST=${{ github.run_id }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
 
@@ -210,6 +211,7 @@ jobs:
             SERVICE=${{ matrix.service }}
             VERSION=${{ steps.meta.outputs.tag }}
             APP_CMD=${{ matrix.app_cmd }}
+            APT_CACHE_BUST=${{ github.run_id }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
 
@@ -316,12 +318,12 @@ jobs:
       group: promote-dev
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: main
 
       - name: Download image references
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           pattern: release-*
           merge-multiple: true

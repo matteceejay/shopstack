@@ -1,0 +1,70 @@
+# Defaults shared by every service. Each service overrides what it needs in
+# gitops/services/<name>/values.yaml.
+
+replicaCount: 2
+
+image:
+  repository: ""   # set per service
+  tag: ""          # written by CI (promote job)
+  digest: ""       # written by CI - the exact image that was scanned and signed
+  pullPolicy: IfNotPresent
+
+containerPort: 8000
+
+service:
+  port: 80
+
+probes:
+  livenessPath: /healthz
+  readinessPath: /readyz
+
+metrics:
+  enabled: true
+  path: /metrics
+  interval: 15s
+
+# Ordered list: later entries may reference earlier ones with $(VAR)
+env: []
+
+# OpenTelemetry: off until the collector exists (Phase 5)
+otel:
+  tracesExporter: none
+  endpoint: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+# Pod Security "restricted" compliant
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+pdb:
+  minAvailable: 1   # only rendered when replicaCount > 1
+
+networkPolicy:
+  enabled: true
+  allowFromApps: []      # app.kubernetes.io/name values in the same namespace
+  allowFromCidrs: []     # e.g. ALB subnets for the public entry point
+  allowMetricsFromNamespace: monitoring
+
+ingress:
+  enabled: false
+  className: alb
+  annotations: {}
+
+terminationGracePeriodSeconds: 30

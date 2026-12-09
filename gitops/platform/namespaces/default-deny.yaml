@@ -1,0 +1,22 @@
+# Zero-trust starting point: nothing can connect to a pod in shop or data unless
+# a NetworkPolicy explicitly allows it (each service's chart adds its own allow rules).
+# Kubelet health probes from the node are always allowed by the VPC CNI.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: shop
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: data
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress

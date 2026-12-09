@@ -1,0 +1,24 @@
+# Postgres (orders) and Redis (carts) for the lab. Production would use
+# Amazon RDS / ElastiCache; the services only see a connection string.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: data
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: shopstack
+  source:
+    repoURL: https://github.com/matteceejay/shopstack.git
+    targetRevision: main
+    path: gitops/data
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: data
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,60 @@
+# Argo CD Helm values (installed once by hand; everything else comes from Git).
+# Access: kubectl -n argocd port-forward svc/argocd-server 8081:80  ->  http://localhost:8081
+
+global:
+  domain: argocd.local
+
+configs:
+  params:
+    server.insecure: true # TLS terminates at kubectl port-forward in the lab; no public Argo CD endpoint
+  cm:
+    timeout.reconciliation: 60s
+    # Make Argo CD wait for child Applications to be Healthy, so sync waves
+    # (platform -> data -> services) actually run in order.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil then
+        if obj.status.health ~= nil then
+          hs.status = obj.status.health.status
+          if obj.status.health.message ~= nil then
+            hs.message = obj.status.health.message
+          end
+        end
+      end
+      return hs
+
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { memory: 1Gi }
+
+server:
+  replicas: 1
+  resources:
+    requests: { cpu: 25m, memory: 96Mi }
+    limits: { memory: 256Mi }
+
+repoServer:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+applicationSet:
+  replicas: 1
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+redis:
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 256Mi }

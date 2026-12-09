@@ -1,0 +1,29 @@
+# storefront: the public entry point (ALB -> storefront -> catalog/cart/checkout)
+image:
+  repository: 911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/storefront
+  tag: "c51e59fa02f5"
+  digest: "sha256:68d46522bd2b8b398b7789363d34e9aaee00879f318049fc405dbe77f595c903"
+replicaCount: 2
+env:
+  - name: CATALOG_URL
+    value: http://catalog
+  - name: CART_URL
+    value: http://cart
+  - name: CHECKOUT_URL
+    value: http://checkout
+networkPolicy:
+  # Public subnet CIDRs where the ALB lives (filled in by scripts/configure-gitops.sh)
+  allowFromCidrs: ["10.40.1.0/24", "10.40.2.0/24", "10.40.0.0/24"]
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
+    alb.ingress.kubernetes.io/healthcheck-path: /readyz
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: "10"
+    alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=20
+    alb.ingress.kubernetes.io/load-balancer-attributes: routing.http.drop_invalid_header_fields.enabled=true
+    alb.ingress.kubernetes.io/tags: project=shopstack,env=dev

@@ -1,0 +1,19 @@
+# AWS Load Balancer Controller. AWS permissions come from the Pod Identity role
+# created in Terraform (Phase 2) for kube-system/aws-load-balancer-controller.
+# region and vpcId are set explicitly because pods cannot reach IMDS (hop limit 1).
+clusterName: shopstack-dev
+region: us-east-1
+vpcId: vpc-06284944c12ab2031
+
+replicaCount: 1
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi

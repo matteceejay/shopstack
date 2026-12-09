@@ -1,0 +1,24 @@
+# shop: PCI-scoped. Kyverno verifies every image; Pod Security "restricted" enforced.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+  labels:
+    shopstack.io/verify-images: "true"
+    shopstack.io/pci-scope: "true"
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: data
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring

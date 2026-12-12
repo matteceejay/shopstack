@@ -23,9 +23,9 @@ opentelemetry-instrumentation==0.67b1
 opentelemetry-semantic-conventions==0.67b1
 
 redis==8.2.0
-psycopg==3.3.9
-psycopg-binary==3.3.9
-psycopg-pool==3.3.3
+psycopg==3.3.10
+psycopg-binary==3.3.10
+psycopg-pool==3.3.4
 boto3==1.44.18
 botocore==1.44.18
 

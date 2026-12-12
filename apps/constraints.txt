@@ -2,7 +2,7 @@
 # Why: OpenTelemetry 1.46 broke FastAPI's built-in telemetry. Pinning keeps
 # builds reproducible; upgrades happen on purpose through a PR (later: Renovate).
 
-fastapi==0.165.0
+fastapi==0.166.0
 starlette==1.10.0
 uvicorn==0.55.0
 pydantic==2.14.4

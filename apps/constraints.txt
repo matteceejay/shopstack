@@ -27,7 +27,7 @@ psycopg==3.3.9
 psycopg-binary==3.3.9
 psycopg-pool==3.3.3
 boto3==1.44.18
-botocore==1.44.18
+botocore==1.44.21
 
 pytest==9.2.0
 fakeredis==2.41.0

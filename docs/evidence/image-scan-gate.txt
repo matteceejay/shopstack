@@ -1,17 +1,46 @@
-Every image goes through a gated pipeline. Unit tests and Semgrep run first.
-Then the image is built and Trivy scans it before anything is published;
-a fixable high or critical CVE stops the build. Only main can push,
-using GitHub OIDC with no stored AWS keys. Images are built for amd64 and Graviton arm64, s
-igned keylessly with Cosign through Sigstore, and get a signed CycloneDX SBOM from Syft plus SLSA build provenance.
-In the cluster, Kyverno only admits images into the PCI namespace if they're ours, signed by that exact workflow on main,
- and carry the SBOM attestation. It also rewrites tags to digests, so what was verified is what runs.
- I can demo an unsigned image being rejected live. After the March 2026 Trivy GitHub Action compromise,
- I pinned every action to a commit SHA and install Trivy from a checksum-verified release.
- Renovate keeps all of it updated through PRs that have to pass the same gates."
+################################################################################
+# FILE: docs/evidence/image-scan-gate.txt
+################################################################################
+================================================================================
+EVIDENCE: Vulnerability gate - vulnerable images never reach the registry
+================================================================================
+WHAT THIS PROVES
+  Every image is scanned with Trivy BEFORE it is pushed. If it has a HIGH
+  or CRITICAL vulnerability that has a fix available, the pipeline fails
+  and nothing is pushed to ECR.
 
+HOW IT WAS MADE
+  CI job "image (<service>)": build locally, then run the Trivy gate with
+  --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1, and only then
+  push to ECR. Trivy is installed from a pinned release with checksum
+  verification, NOT from the third-party trivy-action, because that action
+  was compromised in March 2026 (CVE-2026-33634).
 
- The first time the pipeline ran, the Trivy gate blocked every image.
- he upstream Python base image shipped with OpenSSL and zstd versions that Debian had already patched.
- Instead of suppressing the CVEs, I applied the security updates at build time,
- so the published image had zero fixable high or critical findings.
- Ignores are only for unfixed issues, and each one needs an owner, a reason and an expiry date."
+WHAT TO POINT AT
+  - The scan summary table: OS layer (Debian) plus every Python package.
+  - The failing run: the gate stopped the build before the "Build and push"
+    step.
+  - The fixed run: 0 HIGH/CRITICAL, after which the push went ahead.
+
+30-SECOND PITCH
+  "Scanning is useless if it only produces a report nobody reads, so mine
+  is a gate. A fixable HIGH or CRITICAL CVE blocks the release before the
+  image is pushed. When new OpenSSL and zstd CVEs came out, the gate
+  stopped all six services. I fixed the root cause by applying Debian
+  security updates in the image build, rather than adding exceptions to an
+  ignore file."
+
+LIKELY QUESTIONS
+  Q: Why --ignore-unfixed?
+  A: If no fix exists yet, there is nothing the team can do, and blocking
+     every release would just teach people to bypass the gate. Unfixed CVEs
+     still show up in the SBOM and in reports.
+  Q: The gate failed again later even though the Dockerfile already ran
+     apt-get upgrade. Why?
+  A: The Docker build cache reused an old layer, so the upgrade never
+     re-ran. I added a cache-bust argument (the CI run ID) so that one
+     security layer is rebuilt on every build, while everything else stays
+     cached.
+  Q: When is .trivyignore acceptable?
+  A: Only for a finding confirmed not to apply, with a written reason and
+     an expiry date. Never just to make the build green.

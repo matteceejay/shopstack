@@ -1,4 +1,76 @@
-catalog:53a416289aaf SBOM: 151 software components (OS packages + Python libraries), 2970 total catalogued entries incl. files
+
+################################################################################
+# FILE: docs/evidence/oidc_role.txt
+################################################################################
+================================================================================
+EVIDENCE: GitHub Actions -> AWS with OIDC (no stored AWS keys)
+================================================================================
+WHAT THIS PROVES
+  The CI pipeline gets short-lived AWS credentials through OpenID Connect.
+  There are no AWS access keys stored anywhere in GitHub, and only the main
+  branch of this one repository is able to assume the role.
+
+HOW IT WAS MADE
+  Terraform (infra/bootstrap/github_oidc.tf) created the IAM role
+  "shopstack-github-ci-image" with a trust policy that only accepts the
+  GitHub OIDC token issued for:
+    repo:matteceejay@<owner-id>/shopstack@<repo-id>:ref:refs/heads/main
+  The role can only push and pull ECR repositories named shopstack/*.
+
+WHAT TO POINT AT
+  - The trust policy "sub" condition. It uses GitHub's IMMUTABLE subject
+    (owner ID and repo ID, not just names), so a renamed or re-created repo
+    with the same name cannot hijack the role.
+  - The audience is sts.amazonaws.com.
+  - The permissions are scoped to ECR shopstack/* only (least privilege).
+
+30-SECOND PITCH
+  "Static cloud keys in CI are one of the most common ways companies get
+  breached. My pipeline has none. GitHub signs a token for each run, AWS
+  checks that it came from main in this exact repository, and the run gets
+  credentials that expire within the hour. I also used GitHub's immutable
+  subject format, so the trust can't be hijacked by renaming a repo."
+
+LIKELY QUESTIONS
+  Q: Why not just store an access key as a GitHub secret?
+  A: Keys never expire on their own, leak in logs and forks, and need
+     manual rotation. OIDC credentials are short-lived and tied to one
+     repo, one branch and one workflow run.
+  Q: What stops a pull request from pushing images?
+  A: The trust policy only accepts refs/heads/main, and the workflow only
+     requests AWS credentials on main. PR runs build and scan, but have no
+     AWS access at all.
+  Q: What went wrong while setting it up?
+  A: AssumeRole failed because GitHub now issues the immutable subject
+     (with numeric IDs). I updated the trust policy to match it, which is
+     also the more secure option.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    catalog:53a416289aaf SBOM: 151 software components (OS packages + Python libraries), 2970 total catalogued entries incl. files
 
 
 "Every image ships with a signed CycloneDX SBOM. The catalog service, for example, has 151 tracked components,

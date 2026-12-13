@@ -1,3 +1,83 @@
+################################################################################
+# FILE: docs/evidence/why-renovate.txt
+################################################################################
+================================================================================
+EVIDENCE: Automated, controlled dependency updates (Renovate)
+================================================================================
+WHAT THIS PROVES
+  Dependencies (Python packages, GitHub Actions, Docker base images,
+  Terraform providers, Helm charts, security tools) are kept up to date
+  automatically, through pull requests that must pass the full pipeline,
+  instead of rotting until something breaks.
+
+HOW IT WAS MADE
+  renovate.json at the repo root, run by the Mend-hosted Renovate app:
+    - weekly schedule ("before 9am on saturday"), plus a Dependency
+      Dashboard issue to pull updates in early;
+    - minimumReleaseAge 3 days (7 for Trivy and Semgrep), so a hijacked
+      release has time to be caught before we adopt it;
+    - GitHub Actions and Docker images pinned to SHA digests and updated by
+      digest;
+    - related packages grouped (all OpenTelemetry packages in one PR);
+    - risky major upgrades held back (Python stays below 3.13; Postgres and
+      Redis majors are disabled).
+
+WHAT TO POINT AT
+  - Example: the OpenTelemetry upgrade PR (#9) first failed CI because a
+    beta package required a different API version. I fixed the Renovate
+    grouping rule; it was not fixed by hand-editing versions.
+
+30-SECOND PITCH
+  "Most breaches use known vulnerabilities in old dependencies. Renovate
+  opens pull requests for every update, grouped so they make sense, and
+  each one runs through the same tests, SAST, image scan and signing as
+  any human change. I also delay brand-new releases by a few days, because
+  supply-chain attacks usually get caught within that window."
+
+LIKELY QUESTIONS
+  Q: Why not Dependabot?
+  A: Renovate supports more ecosystems in one tool (Helm, Terraform, Docker
+     digests, regex-managed versions inside workflow files), plus grouping,
+     schedules and release-age rules. Dependabot is simpler and fine for
+     small repos.
+  Q: Doesn't auto-updating risk breaking production?
+  A: Nothing merges without passing the pipeline, majors are held back,
+     and new releases wait a few days. It is controlled change, not blind
+     upgrades.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ]633;E;{   echo "== Argo CD applications"\x3b kubectl -n argocd get applications\x3b   echo\x3b echo "== shop namespace"\x3b kubectl -n shop get deploy,pods,svc,ingress,networkpolicy,pdb\x3b   echo\x3b echo "== data namespace"\x3b kubectl -n data get statefulset,deploy,pvc,networkpolicy\x3b   echo\x3b echo "== ALB"\x3b echo "http://$ALB"\x3b curl -s -o /dev/null -w 'readyz: %{http_code}\\n' "http://$ALB/readyz"\x3b   echo\x3b echo "== GitOps promote commits"\x3b git log --oneline -5 | grep 'deploy(dev)'\x3b } > docs/evidence/phase4a-gitops.txt;5587814e-a23e-44e7-902c-bd7a7037bdde]633;C== Argo CD applications
 NAME                           SYNC STATUS   HEALTH STATUS
 argo-rollouts                  Synced        Healthy

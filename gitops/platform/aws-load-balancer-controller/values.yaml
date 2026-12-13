@@ -3,14 +3,11 @@
 # region and vpcId are set explicitly because pods cannot reach IMDS (hop limit 1).
 clusterName: shopstack-dev
 region: us-east-1
-vpcId: vpc-06284944c12ab2031
-
+vpcId: vpc-072f0f1618192a0e8
 replicaCount: 1
-
 serviceAccount:
   create: true
   name: aws-load-balancer-controller
-
 resources:
   requests:
     cpu: 50m

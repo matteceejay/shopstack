@@ -45,7 +45,7 @@ KYVERNO_CHART=${KYVERNO_CHART:-3.10.0} # the version validated in Phase 3
 # Subnets the internet-facing ALB lives in (tagged kubernetes.io/role/elb=1 by Terraform)
 ALB_CIDRS=$(aws ec2 describe-subnets --region "$AWS_REGION" \
   --filters "Name=vpc-id,Values=${VPC_ID}" "Name=tag:kubernetes.io/role/elb,Values=1" \
-  --query 'Subnets[].CidrBlock' --output json)
+  --query 'sort(Subnets[].CidrBlock)' --output json)
 
 cat <<EOF
   repo URL          $REPO_URL ($VISIBILITY)
@@ -82,6 +82,9 @@ for f in $files; do
   rm -f "$f.bak"
 done
 
+# Values that change whenever the VPC is re-created (teardown -> apply):
+# refreshed on every run, not just when a placeholder is still present.
+VPC="$VPC_ID" yq -i '.vpcId = strenv(VPC)' gitops/platform/aws-load-balancer-controller/values.yaml
 # Storefront network policy: only the ALB subnets may connect
 CIDRS="$ALB_CIDRS" yq -i '.networkPolicy.allowFromCidrs = env(CIDRS)' gitops/services/storefront/values.yaml
 

@@ -2,8 +2,8 @@
 # No HTTP API - only a Prometheus endpoint on 9100, which the probes also use.
 image:
   repository: 911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/order-worker
-  tag: "f2074cf756be"
-  digest: "sha256:f8d1fd7b8d7253dd959153246c86a89c1aec4e700d9a27ab7e6f436f4803187f"
+  tag: "af2e15fb6fea"
+  digest: "sha256:936547863df2f4cea65c2b8338b168826332f95aef021eea494a5706d4f1415f"
 replicaCount: 1
 containerPort: 9100
 probes:

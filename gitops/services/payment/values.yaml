@@ -1,8 +1,8 @@
 # payment: card authorisation (PCI scope - only checkout may call it)
 image:
   repository: 911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/payment
-  tag: "f2074cf756be"
-  digest: "sha256:a95f2484760430e10ede8fa28f77fde8b596f0faea65994ccfdcc9a13d3fe912"
+  tag: "af2e15fb6fea"
+  digest: "sha256:538dc800010af5a26825d2e93d5e4e62668f3bd053974aa50ba0cd0e6a070f62"
 replicaCount: 2
 networkPolicy:
   allowFromApps: [checkout]

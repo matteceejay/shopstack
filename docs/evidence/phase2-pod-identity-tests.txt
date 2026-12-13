@@ -1,4 +1,52 @@
-# EKS Pod Identity least-privilege tests
+
+################################################################################
+# FILE: docs/evidence/phase2-pod-identity-tests.txt
+################################################################################
+================================================================================
+EVIDENCE: EKS Pod Identity - per-service AWS permissions, no node-wide access
+================================================================================
+WHAT THIS PROVES
+  Each service gets only the AWS permissions it needs, through EKS Pod
+  Identity. Checkout can send to the orders SQS queue, the order worker can
+  read from it, and other pods get nothing. Pods also cannot fall back to
+  the EC2 node's role, because the instance metadata service is locked down.
+
+HOW IT WAS MADE
+  Terraform modules "pod-identity-role" and "sqs-queue" in infra/envs/dev
+  created one IAM role per service account (shop/checkout,
+  shop/order-worker, kube-system/aws-load-balancer-controller,
+  kyverno/kyverno-admission-controller). The test pods ran
+  "aws sts get-caller-identity" and SQS send/receive calls.
+
+WHAT TO POINT AT
+  - The caller identity differs per service account: each sees its own role.
+  - Allowed calls succeed. Calls outside the policy return AccessDenied.
+  - IMDSv2 with hop limit 1: a pod cannot reach the node role.
+
+30-SECOND PITCH
+  "In many clusters every pod quietly inherits the node's IAM role, so one
+  compromised container can reach everything the node can. Here each
+  Kubernetes service account maps to its own IAM role through Pod
+  Identity, and the node's metadata endpoint is unreachable from pods. The
+  test shows checkout can publish orders, and a pod without that identity
+  is denied."
+
+LIKELY QUESTIONS
+  Q: Pod Identity versus IRSA?
+  A: Both give per-pod roles. Pod Identity is the newer EKS-native option:
+     no OIDC provider per cluster, no role-trust edits for every cluster,
+     and simpler cross-cluster reuse. IRSA still works and is common in
+     older setups.
+  Q: Why does IMDS hop limit 1 matter?
+  A: With hop limit 1, the metadata response can't travel the extra network
+     hop into a container. That blocks pods from stealing node credentials.
+
+
+
+
+
+
+  # EKS Pod Identity least-privilege tests
 # Cluster: shopstack-dev (EKS 1.37, 2x t4g.medium arm64) - us-east-1
 # Each test runs a throwaway aws-cli pod under a specific Kubernetes service account.
 

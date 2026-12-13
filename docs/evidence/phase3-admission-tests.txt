@@ -1,2 +1,46 @@
-cd ~/Documents/projects/shopstack
-pbpaste > docs/evidence/phase3-admission-tests.txt
+################################################################################
+# FILE: docs/evidence/phase3-admission-tests.txt
+################################################################################
+================================================================================
+EVIDENCE: Kyverno admission control - only signed images from our ECR can run
+================================================================================
+WHAT THIS PROVES
+  In the PCI-scoped "shop" namespace, Kubernetes REJECTS any pod whose
+  image is (a) not from our own ECR shopstack/* repositories, or (b) not
+  signed by our CI workflow on main with a valid SBOM attestation. Signed
+  images are admitted, and their tag is rewritten to the verified digest.
+
+HOW IT WAS MADE
+  Kyverno 1.20 policies in gitops/platform/kyverno/policies/:
+    - verify-images.yaml: an ImageValidatingPolicy that checks the keyless
+      signature identity plus the CycloneDX attestation, with mutateDigest.
+    - restrict-registries.yaml: a ValidatingPolicy written in CEL.
+  Both apply only to namespaces labelled shopstack.io/verify-images=true.
+  Tests: try a public image (denied), an unsigned image (denied), and a
+  CI-signed image (allowed).
+
+WHAT TO POINT AT
+  - The "denied the request" messages, which name the policy.
+  - The successful pod using the signed ECR image.
+  - Kyverno uses Pod Identity to read ECR, so there are no registry
+    secrets in the cluster.
+
+30-SECOND PITCH
+  "Signing only helps if something enforces it. In my cluster an admission
+  controller checks every new pod against the signature identity of my own
+  pipeline. Someone with kubectl access can't run 'kubectl run --image
+  anything' in the payments namespace, and a tampered image can't run
+  either, because its digest won't match a signature."
+
+LIKELY QUESTIONS
+  Q: Why Kyverno rather than OPA Gatekeeper?
+  A: Kyverno policies are Kubernetes YAML, and it verifies Sigstore
+     signatures natively. Gatekeeper needs Rego plus an external data
+     provider for signatures. Both are valid choices.
+  Q: Why ImageValidatingPolicy and not ClusterPolicy?
+  A: Kyverno 1.20 removed ClusterPolicy in favour of the new
+     CEL-based policy types, so I used the current API.
+  Q: What happens if Kyverno is down?
+  A: It is a trade-off between fail-closed (secure, but blocks deploys) and
+     fail-open (available, but unchecked). Production would run 3 replicas
+     across AZs and fail closed for the PCI namespace.

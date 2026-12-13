@@ -33,3 +33,14 @@ loadtest/results/
 # Python packaging
 **/build/
 **/*.egg-info/
+
+
+#docs
+image-scan-gate.txt
+oidc_role.txt
+phase2-pod-identity-test.txt
+phase3-admission-test.txt
+phase3-verify-signature-sbom-provanance.txt
+phase4a-gitops.txt
+phase4a-segmentation-and-admission.txt
+why-renovate.txt

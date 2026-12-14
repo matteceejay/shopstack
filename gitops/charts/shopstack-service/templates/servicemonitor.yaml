@@ -12,6 +12,10 @@ spec:
   selector:
     matchLabels:
       {{- include "svc.selectorLabels" . | nindent 6 }}
+  # Copy the Argo Rollouts version label onto every metric, so canary analysis
+  # can tell the new version's requests apart from the stable version's.
+  podTargetLabels:
+    - rollouts-pod-template-hash
   endpoints:
     - port: http
       path: {{ .Values.metrics.path }}

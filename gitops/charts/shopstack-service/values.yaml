@@ -59,8 +59,24 @@ pdb:
 networkPolicy:
   enabled: true
   allowFromApps: []      # app.kubernetes.io/name values in the same namespace
+  allowFromNamespaces: [] # whole namespaces, e.g. loadtest
   allowFromCidrs: []     # e.g. ALB subnets for the public entry point
   allowMetricsFromNamespace: monitoring
+
+# Canary releases with Argo Rollouts (Phase 4B). When enabled, a Rollout replaces
+# the Deployment and every new version must pass the Prometheus checks below.
+rollout:
+  enabled: false
+  steps:
+    - weight: 50          # 1 of 2 pods runs the new version, then analysis
+  analysis:
+    prometheusAddress: http://kps-kube-prometheus-stack-prometheus.monitoring.svc:9090
+    initialDelay: 60s     # let the canary warm up and get scraped
+    interval: 30s
+    count: 4              # 4 checks = ~2 minutes of evidence per step
+    failureLimit: 1       # 2 failed checks -> abort and roll back
+    maxErrorRate: 0.02    # at most 2% of canary requests may be 5xx
+    maxP95Seconds: 0.5    # p95 latency at most 500 ms
 
 ingress:
   enabled: false

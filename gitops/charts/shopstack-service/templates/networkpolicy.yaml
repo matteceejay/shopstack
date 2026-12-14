@@ -33,6 +33,16 @@ spec:
       ports:
         - port: {{ $.Values.containerPort }}
     {{- end }}
+    {{- with .Values.networkPolicy.allowFromNamespaces }}
+    - from:
+        {{- range . }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+        {{- end }}
+      ports:
+        - port: {{ $.Values.containerPort }}
+    {{- end }}
     {{- with .Values.networkPolicy.allowFromCidrs }}
     - from:
         {{- range . }}

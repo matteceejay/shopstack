@@ -45,15 +45,13 @@ def create_app(
 
     app = FastAPI(title=title, version=APP_VERSION, lifespan=lifespan)
 
-    # RED metrics (rate, errors, duration) for every route.
-    # http_requests_total and http_request_duration_seconds feed canary analysis + SLOs.
-    Instrumentator(
-        should_group_status_codes=False,
-        excluded_handlers=list(SKIP_PATHS),
-    ).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
-
-    # Fault injection, controlled by env vars. Used later to prove that a bad
-    # canary is rolled back automatically and to run chaos experiments.
+    # Fault injection, controlled by env vars. Used to prove that a bad canary is
+    # rolled back automatically and to run chaos experiments.
+    #
+    # ORDER MATTERS: Starlette wraps the most recently added middleware around the
+    # others. This must be registered BEFORE the metrics instrumentator, so the
+    # instrumentator is the outer layer and counts injected 500s and latency.
+    # (Registered the other way round, a broken canary would look healthy.)
     fault_latency_ms = int(os.getenv("FAULT_LATENCY_MS", "0"))
     fault_error_rate = float(os.getenv("FAULT_ERROR_RATE", "0"))
 
@@ -72,6 +70,13 @@ def create_app(
             if fault_error_rate and random.random() < fault_error_rate:
                 return JSONResponse({"detail": "injected fault"}, status_code=500)
             return await call_next(request)
+
+    # RED metrics (rate, errors, duration) for every route.
+    # http_requests_total and http_request_duration_seconds feed canary analysis + SLOs.
+    Instrumentator(
+        should_group_status_codes=False,
+        excluded_handlers=list(SKIP_PATHS),
+    ).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():

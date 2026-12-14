@@ -30,17 +30,4 @@ spec:
   #
   # Break-glass: manualSync=true lets an on-call engineer sync one app by hand
   # (UI "Sync" or `argocd app sync shop-checkout`), which is logged in Argo CD.
-  syncWindows:
-    # Black Friday -> Cyber Monday 2027 (Fri 26 Nov 00:00 to Tue 30 Nov 08:00 New York).
-    - kind: deny
-      schedule: "0 0 26 11 *"
-      duration: 104h
-      timeZone: America/New_York
-      applications: ["shop-*"]
-      manualSync: true
-    - kind: deny
-      schedule: '* * * * *'
-      duration: 1h
-      applications:
-        - shop-*
-      manualSync: true
+  syncWindows: []

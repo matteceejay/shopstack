@@ -3,7 +3,7 @@
 # region and vpcId are set explicitly because pods cannot reach IMDS (hop limit 1).
 clusterName: shopstack-dev
 region: us-east-1
-vpcId: vpc-072f0f1618192a0e8
+vpcId: vpc-0a883bdb8fa4f8281
 replicaCount: 1
 serviceAccount:
   create: true

@@ -22,3 +22,12 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: monitoring
+---
+# Synthetic traffic (shopper loop now, k6 in Phase 6). Not PCI scope.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loadtest
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

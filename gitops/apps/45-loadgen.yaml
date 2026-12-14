@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loadgen
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: shopstack
+  source:
+    repoURL: https://github.com/matteceejay/shopstack.git
+    targetRevision: main
+    path: gitops/loadgen
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: loadtest
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

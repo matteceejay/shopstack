@@ -1,0 +1,47 @@
+{{- if .Values.rollout.enabled }}
+{{- $a := .Values.rollout.analysis }}
+{{- $sel := printf "namespace=%q,service=%q,rollouts_pod_template_hash=\"{{args.canary-hash}}\"" .Release.Namespace (include "svc.name" .) }}
+# "Is the NEW version healthy?" Both queries look only at the canary pods
+# (rollouts_pod_template_hash), so a bad canary cannot hide behind good stable pods.
+# Each check runs every {{ $a.interval }}; {{ add $a.failureLimit 1 }} failed checks abort the rollout.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "svc.name" . }}-canary-health
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    # Share of canary requests answered with a 5xx. 4xx (e.g. a declined card) is a
+    # correct answer, not a failure. No traffic yet = 0, never "unknown".
+    - name: error-rate
+      initialDelay: {{ $a.initialDelay }}
+      interval: {{ $a.interval }}
+      count: {{ $a.count }}
+      failureLimit: {{ $a.failureLimit }}
+      successCondition: result[0] <= {{ $a.maxErrorRate }}
+      provider:
+        prometheus:
+          address: {{ $a.prometheusAddress }}
+          query: |
+            (sum(rate(http_requests_total{ {{- $sel }},status=~"5.."}[1m])) or vector(0))
+            /
+            clamp_min((sum(rate(http_requests_total{ {{- $sel }}}[1m])) or vector(0)), 0.001)
+    # 95th-percentile latency of the canary, in seconds.
+    - name: p95-latency
+      initialDelay: {{ $a.initialDelay }}
+      interval: {{ $a.interval }}
+      count: {{ $a.count }}
+      failureLimit: {{ $a.failureLimit }}
+      # NaN = no requests in the window (nothing to judge yet), not a failure
+      successCondition: isNaN(result[0]) || result[0] <= {{ $a.maxP95Seconds }}
+      provider:
+        prometheus:
+          address: {{ $a.prometheusAddress }}
+          query: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{ {{- $sel }}}[1m]))
+            ) or vector(0)
+{{- end }}

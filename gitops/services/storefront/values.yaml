@@ -14,6 +14,8 @@ env:
 networkPolicy:
   # Public subnet CIDRs where the ALB lives (filled in by scripts/configure-gitops.sh)
   allowFromCidrs: ["10.40.1.0/24", "10.40.2.0/24", "10.40.0.0/24"]
+  allowFromNamespaces:
+    - loadtest
 ingress:
   enabled: true
   className: alb

@@ -6,3 +6,5 @@ image:
 replicaCount: 2
 networkPolicy:
   allowFromApps: [checkout]
+rollout:
+  enabled: true

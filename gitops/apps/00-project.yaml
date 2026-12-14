@@ -1,5 +1,5 @@
-# Guardrails for everything ShopStack deploys: which repos it may pull from and
-# where it may deploy. Phase 4B adds sync windows here (the Black Friday freeze).
+# Guardrails for everything ShopStack deploys: which repos it may pull from,
+# where it may deploy, and WHEN the shop may change (sync windows).
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -21,3 +21,20 @@ spec:
   clusterResourceWhitelist:
     - group: "*"
       kind: "*"
+  # Change freeze for peak trading. During a deny window Argo CD does not apply
+  # new commits to the shop services (shop-*): CI keeps building and promoting
+  # into Git, and everything queued deploys when the window ends.
+  # Platform apps are NOT frozen, so a security fix to Kyverno or the load
+  # balancer can still ship. The root app lives in the "default" project, so
+  # the freeze itself can always be lifted from Git.
+  #
+  # Break-glass: manualSync=true lets an on-call engineer sync one app by hand
+  # (UI "Sync" or `argocd app sync shop-checkout`), which is logged in Argo CD.
+  syncWindows:
+    # Black Friday -> Cyber Monday 2027 (Fri 26 Nov 00:00 to Tue 30 Nov 08:00 New York).
+    - kind: deny
+      schedule: "0 0 26 11 *"
+      duration: 104h
+      timeZone: America/New_York
+      applications: ["shop-*"]
+      manualSync: true

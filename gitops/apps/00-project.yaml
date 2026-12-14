@@ -38,3 +38,9 @@ spec:
       timeZone: America/New_York
       applications: ["shop-*"]
       manualSync: true
+    - kind: deny
+      schedule: '* * * * *'
+      duration: 1h
+      applications:
+        - shop-*
+      manualSync: true

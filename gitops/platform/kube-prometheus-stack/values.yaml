@@ -1,13 +1,10 @@
 # Lean Prometheus for the lab. Phase 5 turns on Grafana, Alertmanager and SLO rules.
 crds:
   enabled: true
-
 grafana:
   enabled: false
-
 alertmanager:
   enabled: false
-
 # Control-plane components are managed by EKS and not scrapeable
 kubeEtcd:
   enabled: false
@@ -17,7 +14,6 @@ kubeScheduler:
   enabled: false
 kubeProxy:
   enabled: false
-
 prometheus:
   prometheusSpec:
     replicas: 1
@@ -32,7 +28,6 @@ prometheus:
         memory: 512Mi
       limits:
         memory: 1536Mi
-
 prometheusOperator:
   resources:
     requests:
@@ -40,7 +35,11 @@ prometheusOperator:
       memory: 64Mi
     limits:
       memory: 256Mi
-
+  admissionWebhooks:
+    # Off in the lab: the chart creates a new self-signed webhook cert on every Argo CD sync (hook Jobs), which the running operator does not pick up -> API server gets "bad certificate". Production: keep it on with certManager.enabled=true so cert-manager owns the cert.
+    enabled: false
+  tls:
+    enabled: false
 kube-state-metrics:
   resources:
     requests:
@@ -48,7 +47,6 @@ kube-state-metrics:
       memory: 48Mi
     limits:
       memory: 128Mi
-
 prometheus-node-exporter:
   resources:
     requests:

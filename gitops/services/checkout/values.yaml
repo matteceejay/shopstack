@@ -21,6 +21,8 @@ env:
       secretKeyRef:
         name: orders-db
         key: url
+  - name: FAULT_ERROR_RATE
+    value: "0.3"
 networkPolicy:
   allowFromApps: [storefront]
 rollout:

@@ -7,7 +7,19 @@
         "off": 0,
         "ten-percent": 10
       },
-      "defaultVariant": "off"
+      "defaultVariant": "off",
+      "targeting": {
+        "fractional": [
+          [
+            "ten-percent",
+            10
+          ],
+          [
+            "off",
+            90
+          ]
+        ]
+      }
     }
   }
 }

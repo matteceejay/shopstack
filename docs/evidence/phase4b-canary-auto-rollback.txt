@@ -1,0 +1,85 @@
+== Bad release auto-aborted
+Name:            checkout
+Namespace:       shop
+Status:          [31m✖[0m Degraded
+Message:         RolloutAborted: Rollout aborted update to revision 3: Step-based analysis phase error/failed: Metric "error-rate" assessed Failed due to failed (2) > failureLimit (1)
+Strategy:        Canary
+  Step:          0/2
+  SetWeight:     0
+  ActualWeight:  0
+Images:          911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/checkout:da3115b393a2@sha256:4c1a49236f40db732e4dc1b849502d8d586eee22929c83144cb6512b34249f25 ([32mstable[0m)
+Replicas:
+  Desired:       2
+  Current:       2
+  Updated:       0
+  Ready:         2
+  Available:     2
+
+NAME                                 KIND         STATUS        AGE   INFO
+⟳ checkout                           Rollout      [31m✖[0m Degraded    31m
+├──# revision:3
+│  ├──⧉ [33mcheckout-54f65d6f94[0m          ReplicaSet   [0m•[0m ScaledDown  10m   [33mcanary[0m
+│  └──α [0mcheckout-54f65d6f94-3-1[0m      AnalysisRun  [31m✖[0m Failed      10m   [32m✔[0m 4,[31m✖[0m 2
+├──# revision:2
+│  ├──⧉ [32mcheckout-8d64c8775[0m           ReplicaSet   [32m✔[0m Healthy     22m   [32mstable[0m
+│  │  ├──□ checkout-8d64c8775-qzmqc  Pod          [32m✔[0m Running     22m   ready:1/1
+│  │  └──□ checkout-8d64c8775-rwfbr  Pod          [32m✔[0m Running     8m8s  ready:1/1
+│  └──α [0mcheckout-8d64c8775-2-1[0m       AnalysisRun  [32m✔[0m Successful  22m   [32m✔[0m 8
+└──# revision:1
+   └──⧉ checkout-85b4464c74          ReplicaSet   [0m•[0m ScaledDown  31m
+
+== AnalysisRuns
+NAME                      STATUS       AGE
+checkout-54f65d6f94-3-1   Failed       10m
+checkout-8d64c8775-2-1    Successful   22m
+payment-64b76d4b6-2-1     Successful   22m
+
+== Failed analysis detail
+  Metric Results:
+    Count:   3
+    Failed:  2
+    Measurements:
+      Finished At:  2026-12-14T00:32:54Z
+      Phase:        Successful
+      Started At:   2026-12-14T00:32:54Z
+      Value:        [0]
+      Finished At:  2026-12-14T00:33:24Z
+      Phase:        Failed
+      Started At:   2026-12-14T00:33:24Z
+      Value:        [0.2575436330192786]
+      Finished At:  2026-12-14T00:33:54Z
+      Phase:        Failed
+      Started At:   2026-12-14T00:33:54Z
+      Value:        [0.3103448275862069]
+    Metadata:
+      Resolved Prometheus Query:  (sum(rate(http_requests_total{namespace="shop",service="checkout",rollouts_pod_template_hash="54f65d6f94",status=~"5.."}[1m])) or vector(0))
+/
+clamp_min((sum(rate(http_requests_total{namespace="shop",service="checkout",rollouts_pod_template_hash="54f65d6f94"}[1m])) or vector(0)), 0.001)
+
+    Name:                 error-rate
+    Phase:                Failed
+    Successful:           1
+    Consecutive Success:  3
+    Count:                3
+    Measurements:
+      Finished At:  2026-12-14T00:32:54Z
+      Phase:        Successful
+      Started At:   2026-12-14T00:32:54Z
+      Value:        [0]
+      Finished At:  2026-12-14T00:33:24Z
+      Phase:        Successful
+      Started At:   2026-12-14T00:33:24Z
+      Value:        [0.09901906588447654]
+      Finished At:  2026-12-14T00:33:54Z
+      Phase:        Successful
+      Started At:   2026-12-14T00:33:54Z
+      Value:        [0.2099999999999995]
+    Metadata:
+      Resolved Prometheus Query:  histogram_quantile(0.95,
+
+== Customer impact (synthetic shoppers)
+{"journeys": 1440, "ok": 1282, "declined": 137, "error": 21}
+{"journeys": 1500, "ok": 1337, "declined": 142, "error": 21}
+{"journeys": 1560, "ok": 1391, "declined": 148, "error": 21}
+{"journeys": 1620, "ok": 1447, "declined": 152, "error": 21}
+{"journeys": 1680, "ok": 1497, "declined": 162, "error": 21}

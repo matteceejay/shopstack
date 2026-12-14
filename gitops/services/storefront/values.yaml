@@ -1,8 +1,8 @@
 # storefront: the public entry point (ALB -> storefront -> catalog/cart/checkout)
 image:
   repository: 911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/storefront
-  tag: "4d826f9e5506"
-  digest: "sha256:0f342968d36abf75ed615ef3e77daa62a23a26275ffb383bb4ea54fcb04f032a"
+  tag: "b4876a46686e"
+  digest: "sha256:454471114260b1626097d9b624a0b833ad4f04238bd3b6b27b0a0de76b654053"
 replicaCount: 2
 env:
   - name: CATALOG_URL

@@ -1,0 +1,61 @@
+]633;E;{   echo "== Healthy canary: checkout"\x3b kubectl argo rollouts get rollout checkout -n shop\x3b   echo\x3b echo "== Healthy canary: payment"\x3b kubectl argo rollouts get rollout payment -n shop\x3b   echo\x3b echo "== AnalysisRuns"\x3b kubectl -n shop get analysisrun\x3b   echo\x3b echo "== Synthetic traffic"\x3b kubectl -n loadtest logs deploy/shopper --tail=3\x3b } > docs/evidence/phase4b-canary-healthy.txt;5587814e-a23e-44e7-902c-bd7a7037bdde]633;C== Healthy canary: checkout
+Name:            checkout
+Namespace:       shop
+Status:          [32m✔[0m Healthy
+Strategy:        Canary
+  Step:          2/2
+  SetWeight:     100
+  ActualWeight:  100
+Images:          911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/checkout:da3115b393a2@sha256:4c1a49236f40db732e4dc1b849502d8d586eee22929c83144cb6512b34249f25 ([32mstable[0m)
+Replicas:
+  Desired:       2
+  Current:       2
+  Updated:       2
+  Ready:         2
+  Available:     2
+
+NAME                                 KIND         STATUS        AGE    INFO
+⟳ checkout                           Rollout      [32m✔[0m Healthy     14m
+├──# revision:2
+│  ├──⧉ [32mcheckout-8d64c8775[0m           ReplicaSet   [32m✔[0m Healthy     5m8s   [32mstable[0m
+│  │  ├──□ checkout-8d64c8775-qzmqc  Pod          [32m✔[0m Running     5m8s   ready:1/1
+│  │  └──□ checkout-8d64c8775-zttl5  Pod          [32m✔[0m Running     2m24s  ready:1/1
+│  └──α [0mcheckout-8d64c8775-2-1[0m       AnalysisRun  [32m✔[0m Successful  4m54s  [32m✔[0m 8
+└──# revision:1
+   └──⧉ checkout-85b4464c74          ReplicaSet   [0m•[0m ScaledDown  14m
+
+== Healthy canary: payment
+Name:            payment
+Namespace:       shop
+Status:          [32m✔[0m Healthy
+Strategy:        Canary
+  Step:          2/2
+  SetWeight:     100
+  ActualWeight:  100
+Images:          911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/payment:da3115b393a2@sha256:258c0a113432bd0a64fc0432db589f762c3ea116cb5c5d36a1ec884f918701c5 ([32mstable[0m)
+Replicas:
+  Desired:       2
+  Current:       2
+  Updated:       2
+  Ready:         2
+  Available:     2
+
+NAME                                KIND         STATUS        AGE    INFO
+⟳ payment                           Rollout      [32m✔[0m Healthy     14m
+├──# revision:2
+│  ├──⧉ [32mpayment-64b76d4b6[0m           ReplicaSet   [32m✔[0m Healthy     5m2s   [32mstable[0m
+│  │  ├──□ payment-64b76d4b6-hrz2s  Pod          [32m✔[0m Running     5m2s   ready:1/1
+│  │  └──□ payment-64b76d4b6-dcp7w  Pod          [32m✔[0m Running     2m20s  ready:1/1
+│  └──α [0mpayment-64b76d4b6-2-1[0m       AnalysisRun  [32m✔[0m Successful  4m50s  [32m✔[0m 8
+└──# revision:1
+   └──⧉ payment-6f97597bc4          ReplicaSet   [0m•[0m ScaledDown  14m
+
+== AnalysisRuns
+NAME                     STATUS       AGE
+checkout-8d64c8775-2-1   Successful   4m56s
+payment-64b76d4b6-2-1    Successful   4m51s
+
+== Synthetic traffic
+{"journeys": 600, "ok": 531, "declined": 65, "error": 4}
+{"journeys": 660, "ok": 585, "declined": 71, "error": 4}
+{"journeys": 720, "ok": 639, "declined": 77, "error": 4}

@@ -1,8 +1,8 @@
 # cart: shopping carts in Redis
 image:
   repository: 911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/cart
-  tag: "da3115b393a2"
-  digest: "sha256:837bc1760e562c1762bcc9fd8e7323e06f57122b2d16d72e0bd25bbeeea567f5"
+  tag: "4d826f9e5506"
+  digest: "sha256:ea63b1b16e616aa453fe62fb17daea9198e5ba8de8077c01103160df4f620e0e"
 replicaCount: 1
 env:
   - name: REDIS_URL

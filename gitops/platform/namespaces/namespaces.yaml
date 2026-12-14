@@ -31,3 +31,12 @@ metadata:
   labels:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
+---
+# Feature flag engine (flagd). Not PCI scope: it never sees card data.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flags
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

@@ -1,0 +1,24 @@
+# Feature flags. Deliberately NOT a shop-* app: the change freeze does not apply,
+# so a misbehaving feature can still be switched off during peak trading.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: flags
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: shopstack
+  source:
+    repoURL: https://github.com/matteceejay/shopstack.git
+    targetRevision: main
+    path: gitops/flags
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: flags
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

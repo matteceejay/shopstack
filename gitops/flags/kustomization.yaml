@@ -1,0 +1,16 @@
+# Feature flags as code. Editing flags.flagd.json and merging the PR is how a
+# flag changes: reviewed, audited and revertable like any other change.
+# The generated ConfigMap name includes a hash of the file, so a flag change
+# rolls flagd (new pod up before the old one goes): no stale flags, no gap.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: flags
+resources:
+  - flagd.yaml
+configMapGenerator:
+  - name: flagd-flags
+    files:
+      - flags.flagd.json
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: shopstack

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://flagd.dev/schema/v0/flags.json",
+  "flags": {
+    "checkout-promo-discount": {
+      "state": "ENABLED",
+      "variants": {
+        "off": 0,
+        "ten-percent": 10
+      },
+      "defaultVariant": "off"
+    }
+  }
+}

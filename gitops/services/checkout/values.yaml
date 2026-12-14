@@ -21,6 +21,8 @@ env:
       secretKeyRef:
         name: orders-db
         key: url
+  - name: FLAGD_OFREP_URL
+    value: http://flagd.flags.svc.cluster.local:8016
 networkPolicy:
   allowFromApps: [storefront]
 rollout:

@@ -1,0 +1,111 @@
+# flagd: the OpenFeature flag engine. Services ask it "what is flag X for this
+# cart?" over OFREP (HTTP, port 8016). It holds no state beyond the flag file.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flagd
+  labels:
+    app.kubernetes.io/name: flagd
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: flagd
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: flagd
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: flagd
+          image: ghcr.io/open-feature/flagd:v0.18.0
+          args:
+            - start
+            - --uri
+            - file:/etc/flagd/flags.flagd.json
+            - --port
+            - "8013"
+            - --ofrep-port
+            - "8016"
+            - --management-port
+            - "8014"
+          ports:
+            - name: ofrep
+              containerPort: 8016
+            - name: management
+              containerPort: 8014
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: management
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: management
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: flags
+              mountPath: /etc/flagd
+              readOnly: true
+      volumes:
+        - name: flags
+          configMap:
+            name: flagd-flags
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flagd
+  labels:
+    app.kubernetes.io/name: flagd
+spec:
+  selector:
+    app.kubernetes.io/name: flagd
+  ports:
+    - name: ofrep
+      port: 8016
+      targetPort: ofrep
+---
+# Only services in the shop namespace may ask for flag values
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flagd-allow-shop
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: flagd
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shop
+      ports:
+        - port: 8016

@@ -15,6 +15,9 @@ from functools import lru_cache
 import boto3
 import httpx
 from fastapi import HTTPException
+from openfeature import api as openfeature
+from openfeature.contrib.provider.ofrep import OFREPProvider
+from openfeature.evaluation_context import EvaluationContext
 from opentelemetry import propagate
 from prometheus_client import Counter
 from psycopg.types.json import Jsonb
@@ -32,10 +35,21 @@ PAYMENT_URL = os.getenv("PAYMENT_URL", "http://localhost:8003")
 ORDERS_QUEUE_URL = os.getenv("ORDERS_QUEUE_URL", "")
 ORDERS_QUEUE_NAME = os.getenv("ORDERS_QUEUE_NAME", "orders")
 AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
+# Feature flags (OpenFeature). Empty = no flag service: every flag returns its
+# coded default, so local runs, tests and a flagd outage all behave the same.
+FLAGD_OFREP_URL = os.getenv("FLAGD_OFREP_URL", "")
+MAX_PROMO_PERCENT = 50  # guardrail: a bad flag value can never give goods away
 
 CHECKOUTS = Counter("shopstack_checkout_total", "Checkout attempts by outcome", ["outcome"])
 ORDER_VALUE = Counter("shopstack_order_value_cents_total", "Revenue from paid orders, in cents")
 ENQUEUE_FAILURES = Counter("shopstack_checkout_enqueue_failures_total", "Paid orders that failed to publish")
+PROMO_ORDERS = Counter("shopstack_checkout_promo_total", "Checkouts by promo discount applied", ["percent"])
+
+if FLAGD_OFREP_URL:
+    # Short timeout: checkout must never wait on the flag service. On any error
+    # the SDK returns the default (no discount) and the order goes through.
+    openfeature.set_provider(OFREPProvider(base_url=FLAGD_OFREP_URL, timeout=0.3))
+flags = openfeature.get_client("checkout")
 
 pool = ConnectionPool(DATABASE_URL, min_size=1, max_size=10, open=False, kwargs={"autocommit": True})
 http = httpx.Client(timeout=httpx.Timeout(5.0, connect=2.0))
@@ -98,6 +112,21 @@ def _set_status(order_id: str, status: str, charge_id: str | None = None) -> Non
         )
 
 
+def promo_discount_cents(total_cents: int, percent: int) -> int:
+    """Discount for a promo percentage, clamped to 0..MAX_PROMO_PERCENT, rounded down."""
+    return total_cents * clamp_promo(percent) // 100
+
+
+def clamp_promo(percent: int) -> int:
+    return max(0, min(int(percent), MAX_PROMO_PERCENT))
+
+
+def _promo_percent(cart_id: str) -> int:
+    # The cart is the targeting key: the same cart always gets the same answer,
+    # so a 10% rollout means 10% of carts, consistently, not 10% of requests.
+    return flags.get_integer_value("checkout-promo-discount", 0, EvaluationContext(targeting_key=cart_id))
+
+
 def _publish_order(order_id: str) -> None:
     # Carry the trace context through the queue so one trace covers
     # browser -> storefront -> checkout -> SQS -> order-worker.
@@ -139,6 +168,12 @@ def checkout(req: CheckoutRequest):
         line_total = product["price_cents"] * qty
         lines.append({"sku": sku, "quantity": qty, "unit_cents": product["price_cents"], "line_cents": line_total})
         total += line_total
+
+    # 2b. Promo discount, controlled by the "checkout-promo-discount" feature flag
+    promo_percent = _promo_percent(req.cart_id)
+    discount = promo_discount_cents(total, promo_percent)
+    total -= discount
+    PROMO_ORDERS.labels(percent=str(clamp_promo(promo_percent) if discount else 0)).inc()
 
     # 3. Save the order before charging, so every charge maps to an order
     order_id = uuid.uuid4().hex
@@ -193,7 +228,13 @@ def checkout(req: CheckoutRequest):
     CHECKOUTS.labels(outcome="success").inc()
     ORDER_VALUE.inc(total)
     log.info("order placed", extra={"order_id": order_id, "total_cents": total, "lines": len(lines)})
-    return {"order_id": order_id, "status": "PAID", "total_cents": total, "items": lines}
+    return {
+        "order_id": order_id,
+        "status": "PAID",
+        "total_cents": total,
+        "discount_cents": discount,
+        "items": lines,
+    }
 
 
 @app.get("/orders/{order_id}")

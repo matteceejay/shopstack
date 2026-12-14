@@ -3,6 +3,6 @@ image:
   repository: 911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/catalog
   tag: "4d826f9e5506"
   digest: "sha256:21801d91e46cf80fcab0e7c3396825872328995e4f502c08ee61a571b186d77c"
-replicaCount: 2
+replicaCount: 3
 networkPolicy:
   allowFromApps: [storefront, checkout]

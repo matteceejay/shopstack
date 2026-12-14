@@ -1,8 +1,8 @@
 # catalog: product list and prices (read-heavy, stateless)
 image:
   repository: 911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/catalog
-  tag: "b4876a46686e"
-  digest: "sha256:31fc9a15f9d640d4f7ee7c48b8fd3628a6020376e9e4ac66eb92235c75e11644"
+  tag: "1c1bb603b472"
+  digest: "sha256:a7fbee9c9edadda9bca17727878b219e1a1135ff3067fe28c9d6122d030ba53b"
 replicaCount: 2
 networkPolicy:
   allowFromApps: [storefront, checkout]

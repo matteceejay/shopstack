@@ -2,8 +2,8 @@
 # AWS access: EKS Pod Identity role for shop/checkout (Terraform, Phase 2).
 image:
   repository: 911167920081.dkr.ecr.us-east-1.amazonaws.com/shopstack/checkout
-  tag: "b4876a46686e"
-  digest: "sha256:809604336469dbbf1a3f2db8dc8d6c45d2976b2189fe1c7d3846563747de4830"
+  tag: "1c1bb603b472"
+  digest: "sha256:15ae3e89d04497b2b8cf116d1efd943a8d22d1196522e54819384cd55e42c1bd"
 replicaCount: 2
 env:
   - name: AWS_REGION

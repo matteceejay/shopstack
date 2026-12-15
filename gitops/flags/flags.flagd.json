@@ -7,7 +7,7 @@
         "off": 0,
         "ten-percent": 10
       },
-      "defaultVariant": "ten-percent"
+      "defaultVariant": "off"
     }
   }
 }

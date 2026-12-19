@@ -101,24 +101,24 @@ services:
     volumes: ["pgdata:/var/lib/postgresql/data"]
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
       retries: 20
 
   elasticmq:  # SQS-compatible queue for local runs; real SQS on AWS
-    image: softwaremill/elasticmq-native:latest
+    image: softwaremill/elasticmq-native:latest@sha256:e4580ab9ad1bd5cd37b4ba04911bc5ccc8cd2d9ab4de56ece65acee71c24e05c
     volumes: ["./local/elasticmq.conf:/opt/elasticmq.conf:ro"]
     ports: ["9325:9325"]  # ElasticMQ UI
 
   # ---------------- observability ----------------
   jaeger:
-    image: jaegertracing/jaeger:latest
+    image: jaegertracing/jaeger:latest@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
     ports: ["16686:16686"]
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:latest@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     volumes: ["./local/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
     ports: ["9090:9090"]
 

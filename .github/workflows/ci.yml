@@ -37,7 +37,7 @@ env:
   # renovate: datasource=pypi depName=semgrep
   SEMGREP_VERSION: "1.188.0"
   # renovate: datasource=github-releases depName=aquasecurity/trivy
-  TRIVY_VERSION: "v0.76.2"
+  TRIVY_VERSION: "v0.77.0"
   IS_MAIN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
 
 jobs:

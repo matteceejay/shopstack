@@ -1,9 +1,9 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 # One Dockerfile for every Python service (golden path).
 #   docker build -f apps/Dockerfile --build-arg SERVICE=catalog apps/
 # Small, non-root, no build tools in the final image.
 
-ARG PYTHON_IMAGE=python:3.12-slim
+ARG PYTHON_IMAGE=python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 # ---------- build stage: install dependencies into a virtualenv ----------
 FROM ${PYTHON_IMAGE} AS build
